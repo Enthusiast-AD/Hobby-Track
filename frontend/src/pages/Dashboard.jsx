@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { toast } from 'react-hot-toast';
 import { Link } from 'react-router-dom';
-import { LogOut, User, Plus, Check, Trash2, X, Flame, Trophy, Archive, RotateCcw, Play, Sun, Moon, Monitor } from 'lucide-react';
+import { LogOut, User, Plus, X, Archive, Sun, Moon, Monitor } from 'lucide-react';
 import HabitForm from '../components/HabitForm';
 import ConfirmModal from '../components/ConfirmModal';
 import ReflectionModal from '../components/ReflectionModal';
-import Skeleton from '../components/Skeleton';
+import HabitCard, { HabitCardSkeleton } from '../components/HabitCard';
 import { useTheme } from '../context/ThemeContext';
 
 const Dashboard = ({ user, onLogout }) => {
@@ -317,99 +317,22 @@ const Dashboard = ({ user, onLogout }) => {
                 </div>
 
                 {/* Habits Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                     {isLoading ? (
-                        // Loading Skeletons
                         [...Array(6)].map((_, i) => (
-                            <div key={i} className="bg-white dark:bg-[#111] border border-[#002a20]/10 dark:border-white/10 p-6 rounded-3xl transition-colors">
-                                <div className="flex justify-between items-start mb-6">
-                                    <div className="w-full">
-                                        <Skeleton className="h-8 w-3/4 mb-3" />
-                                        <div className="flex gap-2">
-                                            <Skeleton className="h-6 w-16 rounded-full" />
-                                            <Skeleton className="h-6 w-20 rounded-full" />
-                                        </div>
-                                    </div>
-                                </div>
-                                <Skeleton className="h-12 w-full rounded-2xl" />
-                            </div>
+                            <HabitCardSkeleton key={i} />
                         ))
-                    ) : habits.map((habit) => {
-                        const isDone = habit.completedToday;
-                        const isExiting = exitingHabits.has(habit._id);
-                        return (
-                            <div key={habit._id} className={`group bg-white dark:bg-[#111] border p-6 rounded-3xl transition-all duration-300 relative hover:-translate-y-1 hover:shadow-xl hover:shadow-[#002a20]/5 dark:hover:shadow-black/50 ${isDone ? 'border-[#002a20]/20 dark:border-green-500/30 bg-[#d4f5dd]/30 dark:bg-green-900/10' : 'border-[#002a20]/10 dark:border-white/10 hover:border-[#002a20]/20 dark:hover:border-white/20'} ${isExiting ? 'opacity-0 scale-90' : 'opacity-100 scale-100 animate-in fade-in slide-in-from-bottom-4 duration-500'}`}>
-                                <div className="flex justify-between items-start mb-6">
-                                    <div className="pr-8 w-full">
-                                        <h3 className={`font-bold text-xl mb-3 transition-colors ${isDone ? 'text-[#002a20] dark:text-green-400 line-through decoration-[#002a20]/40 dark:decoration-green-500/40' : 'text-[#002a20] dark:text-white'}`}>{habit.title}</h3>
-                                        
-                                        <div className="flex flex-wrap gap-2">
-                                            <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full tracking-wide uppercase ${habit.type === 'todo' ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-500/20' : 'bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 border border-purple-100 dark:border-purple-500/20'}`}>
-                                                {habit.type}
-                                            </span>
-                                            
-                                            {habit.type === 'daily' && (
-                                                <>
-                                                    <span className="flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full tracking-wide uppercase bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 border border-orange-100 dark:border-orange-500/20">
-                                                        <Flame size={12} /> {habit.currentStreak || 0} Streak
-                                                    </span>
-                                                    <span className="flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full tracking-wide uppercase bg-yellow-50 dark:bg-yellow-900/20 text-yellow-600 dark:text-yellow-400 border border-yellow-100 dark:border-yellow-500/20">
-                                                        <Trophy size={12} /> Max: {habit.maxStreak || 0}
-                                                    </span>
-                                                </>
-                                            )}
-                                        </div>
-                                    </div>
-                                    
-                                    <div className="absolute top-4 right-4 flex gap-1 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
-                                        {activeTab === 'active' && !isDone && (
-                                            <Link 
-                                                to="/focus" 
-                                                state={{ habitId: habit._id }}
-                                                className="text-[#002a20]/40 dark:text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors p-2 rounded-lg hover:bg-[#002a20]/5 dark:hover:bg-white/5"
-                                                title="Start Focus Session"
-                                            >
-                                                <Play size={18} />
-                                            </Link>
-                                        )}
-                                        {activeTab === 'active' ? (
-                                            <button
-                                                onClick={() => openArchiveModal(habit._id)}
-                                                className="text-[#002a20]/40 dark:text-gray-500 hover:text-yellow-600 dark:hover:text-yellow-400 transition-colors p-2 rounded-lg hover:bg-[#002a20]/5 dark:hover:bg-white/5"
-                                                title="Archive"
-                                            >
-                                                <Archive size={18} />
-                                            </button>
-                                        ) : (
-                                            <>
-                                                <button
-                                                    onClick={() => openArchiveModal(habit._id)}
-                                                    className="text-[#002a20]/40 dark:text-gray-500 hover:text-green-600 dark:hover:text-green-400 transition-colors p-2 rounded-lg hover:bg-[#002a20]/5 dark:hover:bg-white/5"
-                                                    title="Unarchive"
-                                                >
-                                                    <RotateCcw size={18} />
-                                                </button>
-                                                <button
-                                                    onClick={() => openDeleteModal(habit._id)}
-                                                    className="text-[#002a20]/40 dark:text-gray-500 hover:text-red-600 dark:hover:text-red-400 transition-colors p-2 rounded-lg hover:bg-[#002a20]/5 dark:hover:bg-white/5"
-                                                    title="Delete Permanently"
-                                                >
-                                                    <Trash2 size={18} />
-                                                </button>
-                                            </>
-                                        )}
-                                    </div>
-                                </div>
-                                
-                                <button
-                                    onClick={() => handleMarkDone(habit._id)}
-                                    className={`w-full py-3.5 rounded-2xl flex items-center justify-center gap-2 font-bold transition-all duration-300 ${isDone ? 'bg-[#002a20] dark:bg-green-600 text-white shadow-lg shadow-[#002a20]/20 dark:shadow-green-900/20' : 'bg-[#002a20]/5 dark:bg-white/5 text-[#002a20]/60 dark:text-gray-400 hover:bg-[#002a20]/10 dark:hover:bg-white/10 hover:text-[#002a20] dark:hover:text-white border border-[#002a20]/5 dark:border-white/5'}`}
-                                >
-                                    {isDone ? <><Check size={20} /> Completed</> : <><div className="w-5 h-5 rounded-full border-2 border-current" /> Mark Done</>}
-                                </button>
-                            </div>
-                        );
-                    })}
+                    ) : habits.map((habit) => (
+                        <HabitCard
+                            key={habit._id}
+                            habit={habit}
+                            activeTab={activeTab}
+                            isExiting={exitingHabits.has(habit._id)}
+                            onArchive={openArchiveModal}
+                            onDelete={openDeleteModal}
+                            onMarkDone={handleMarkDone}
+                        />
+                    ))}
                 </div>
                 
                 {!isLoading && habits.length === 0 && (

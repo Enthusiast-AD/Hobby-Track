@@ -148,8 +148,8 @@ const ContributionGraph = ({ userId, refreshKey, isPublic = false }) => {
             </div>
 
             {/* Graph Container */}
-            <div className="relative border border-[#002a20]/10 dark:border-white/10 rounded-2xl p-4 md:p-6 bg-white dark:bg-white/5 shadow-sm overflow-hidden group transition-colors">
-                <div ref={scrollRef} className="overflow-x-auto pb-2 scrollbar-hide" style={{ scrollBehavior: 'smooth' }}>
+            <div className="relative border border-[#002a20]/10 dark:border-white/10 rounded-2xl p-4 md:p-6 bg-white dark:bg-white/5 shadow-sm overflow-hidden group transition-colors ">
+                <div ref={scrollRef} className="overflow-x-auto pb-2 scrollbar-hide hide-scrollbar" style={{ scrollBehavior: 'smooth' }}>
                      <div className="min-w-max">
                         {/* Month Labels */}
                         <div className="flex text-xs text-[#002a20]/40 dark:text-gray-500 font-medium mb-2 pl-8 h-4 relative">

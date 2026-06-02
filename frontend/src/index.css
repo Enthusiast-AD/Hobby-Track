@@ -79,3 +79,18 @@
     scrollbar-width: none;
   }
 }
+
+.hide-scrollbar {
+  /* Hide horizontal scrollbar for Chrome, Safari, and newer Opera */
+  &::-webkit-scrollbar {
+    height: 0px;
+    background: transparent; /* Optional: makes it completely invisible */
+  }
+
+  /* Hide scrollbar for IE, Edge, and Firefox */
+  -ms-overflow-style: none;  /* IE and Edge */
+  scrollbar-width: none;     /* Firefox */
+  
+  /* Ensure horizontal scrolling is still allowed */
+  overflow-x: auto; 
+}
