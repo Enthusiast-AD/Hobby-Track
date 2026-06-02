@@ -123,7 +123,7 @@ const HabitCard = ({
                 note: isDaily ? 'Today is counted' : 'This task is complete',
                 accent: 'bg-green-500',
                 badge: 'bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-300 dark:border-green-500/20',
-                card: 'border-green-700/20 bg-[#d4f5dd]/45 dark:border-green-500/30 dark:bg-green-950/20'
+                card: 'border-green-700/30 bg-[#d4f5dd]/45 dark:border-green-500/20 dark:bg-green-950/20'
             }
             : {
                 label: isDaily ? 'Ready today' : 'Open',
@@ -139,7 +139,7 @@ const HabitCard = ({
 
     return (
         <article
-            className={`group relative flex min-h-[344px] flex-col overflow-hidden rounded-3xl p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-[#002a20]/5 dark:hover:shadow-black/50 ${state.card} ${isExiting ? 'scale-95 opacity-0' : 'scale-100 opacity-100 animate-in fade-in slide-in-from-bottom-4 duration-500'}`}
+            className={`group relative flex min-h-[344px] border flex-col overflow-hidden rounded-3xl p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-[#002a20]/5 dark:hover:shadow-black/50 ${state.card} ${isExiting ? 'scale-95 opacity-0' : 'scale-100 opacity-100 animate-in fade-in slide-in-from-bottom-4 duration-500'}`}
         >
             {/* <div className={`absolute inset-x-5 top-0 h-1 rounded-b-full ${state.accent}`} /> */}
 
@@ -247,7 +247,7 @@ const HabitCard = ({
                     </div>
                 )}
             </div>
-
+            {isDaily && (
             <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
                 <div className="rounded-2xl  border-[#002a20]/10 bg-white/55 p-3 dark:border-white/10 dark:bg-white/[0.03]">
                     <p className="font-bold uppercase tracking-wide text-[#002a20]/40 dark:text-gray-500">Total</p>
@@ -260,6 +260,7 @@ const HabitCard = ({
                     {/* <p className="mt-0.5 flex items-center gap-1 text-[#002a20]/45 dark:text-gray-500"><CalendarDays size={12} /> {formatDate(habit.createdAt)}</p> */}
                 </div>
             </div>
+            )}
 
             <div className="mt-auto pt-5">
                 {!isArchived ? (

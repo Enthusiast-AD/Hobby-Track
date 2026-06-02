@@ -295,13 +295,13 @@ const Dashboard = ({ user, onLogout }) => {
                         <div className="bg-[#002a20]/5 dark:bg-white/5 p-1 rounded-full flex items-center border border-[#002a20]/10 dark:border-white/10 transition-colors">
                             <button
                                 onClick={() => setActiveTab('active')}
-                                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${activeTab === 'active' ? 'bg-[#002a20] dark:bg-white text-white dark:text-black shadow-lg' : 'text-[#002a20]/60 dark:text-gray-400 hover:text-[#002a20] dark:hover:text-white'}`}
+                                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${activeTab === 'active' ? 'bg-[#002a20] dark:bg-white text-white dark:text-black shadow-lg' : 'text-[#002a20]/60 dark:text-gray-400 hover:text-[#002a20] dark:hover:text-white cursor-pointer'}`}
                             >
                                 Active
                             </button>
                             <button
                                 onClick={() => setActiveTab('archived')}
-                                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${activeTab === 'archived' ? 'bg-[#002a20] dark:bg-white text-white dark:text-black shadow-lg' : 'text-[#002a20]/60 dark:text-gray-400 hover:text-[#002a20] dark:hover:text-white'}`}
+                                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${activeTab === 'archived' ? 'bg-[#002a20] dark:bg-white text-white dark:text-black shadow-lg' : 'text-[#002a20]/60 dark:text-gray-400 hover:text-[#002a20] dark:hover:text-white cursor-pointer'}`}
                             >
                                 Archived
                             </button>
@@ -309,7 +309,7 @@ const Dashboard = ({ user, onLogout }) => {
 
                         <button
                             onClick={() => setIsCreateModalOpen(true)}
-                            className="flex items-center gap-2 bg-[#002a20] dark:bg-white text-white dark:text-black p-3 sm:px-5 sm:py-2.5 rounded-full font-bold hover:bg-[#002a20]/90 dark:hover:bg-gray-200 hover:scale-105 transition-all shadow-lg shadow-[#002a20]/20 dark:shadow-none"
+                            className="flex items-center gap-2 bg-[#002a20] dark:bg-white text-white dark:text-black p-3 sm:px-5 sm:py-2.5 rounded-full font-bold hover:bg-[#002a20]/90 dark:hover:bg-gray-200 hover:scale-105 transition-all shadow-lg shadow-[#002a20]/20 dark:shadow-none cursor-pointer"
                         >
                             <Plus size={20} /> <span className="hidden sm:inline">New Habit</span>
                         </button>
@@ -365,7 +365,7 @@ const Dashboard = ({ user, onLogout }) => {
                             <h2 className="text-2xl font-bold text-[#002a20] dark:text-white">Create New Habit</h2>
                             <button 
                                 onClick={() => setIsCreateModalOpen(false)}
-                                className="p-2 bg-[#002a20]/5 dark:bg-white/5 rounded-full text-[#002a20]/60 dark:text-gray-400 hover:text-[#002a20] dark:hover:text-white hover:bg-[#002a20]/10 dark:hover:bg-white/10 transition-colors"
+                                className="p-2 bg-[#002a20]/5 dark:bg-white/5 rounded-full text-[#002a20]/60 dark:text-gray-400 hover:text-[#002a20] dark:hover:text-white hover:bg-[#002a20]/10 dark:hover:bg-white/10 transition-colors cursor-pointer"
                             >
                                 <X size={20} />
                             </button>
