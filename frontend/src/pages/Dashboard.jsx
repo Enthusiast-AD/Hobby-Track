@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { toast } from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import { LogOut, User, Plus, X, Archive, Sun, Moon, Monitor } from 'lucide-react';
@@ -8,56 +8,61 @@ import ReflectionModal from '../components/ReflectionModal';
 import HabitCard, { HabitCardSkeleton } from '../components/HabitCard';
 import { useTheme } from '../context/ThemeContext';
 
+// Centralized API handler to strip out cross-component header boilerplate
+const apiRequest = async (endpoint, method = 'GET', body = null) => {
+    const token = localStorage.getItem('token');
+    const config = {
+        method,
+        headers: {
+            'Authorization': `Bearer ${token}`,
+            ...(body && { 'Content-Type': 'application/json' })
+        },
+        ...(body && { body: JSON.stringify(body) })
+    };
+    const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1${endpoint}`, config);
+    if (response.status === 401) throw new Error('UNAUTHORIZED');
+    return response;
+};
+
 const Dashboard = ({ user, onLogout }) => {
     const { theme, setTheme } = useTheme();
     const [habits, setHabits] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState('active'); // 'active' | 'archived'
+    const [activeTab, setActiveTab] = useState('active'); 
     const [exitingHabits, setExitingHabits] = useState(new Set());
     
-    // Modal State for "Create Habit"
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-    
-    const [refreshKey, setRefreshKey] = useState(0);
-
-    // Archive/Delete Modal State
     const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [selectedHabitId, setSelectedHabitId] = useState(null);
 
-    // Reflection Modal State
     const [isReflectionModalOpen, setIsReflectionModalOpen] = useState(false);
     const [pendingHabitId, setPendingHabitId] = useState(null);
     const [pendingHabitTitle, setPendingHabitTitle] = useState('');
     
-    // Profile Dropdown State
     const [showProfile, setShowProfile] = useState(false);
     const profileRef = useRef(null);
+    const timeoutRef = useRef(null); // Keeps track of animation timeouts
 
-    const fetchHabits = async () => {
+    // Encapsulated within useCallback to prevent loop cycles and ensure fresh state closure
+    const fetchHabits = useCallback(async () => {
         setIsLoading(true);
-        const token = localStorage.getItem('token');
         try {
             const isArchived = activeTab === 'archived';
-            const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/habits?archived=${isArchived}`, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
-
-            if (response.status === 401) {
-                onLogout();
-                return;
-            }
-
+            const response = await apiRequest(`/habits?archived=${isArchived}`);
             const result = await response.json();
-            if (response.ok) {
-                setHabits(result.data);
-            }
+            setHabits(result.data);
         } catch (error) {
-            console.error("Error fetching habits:", error);
+            if (error.message === 'UNAUTHORIZED') {
+                onLogout();
+            } else {
+                console.error("Error fetching habits:", error);
+                toast.error("Failed to load habits");
+            }
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [activeTab, onLogout]);
 
     useEffect(() => {
         fetchHabits();
@@ -68,8 +73,12 @@ const Dashboard = ({ user, onLogout }) => {
             }
         };
         document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
-    }, [activeTab, refreshKey]); // Refetch when tab changes or refresh requested
+        
+        return () => {
+            document.removeEventListener("mousedown", handleClickOutside);
+            if (timeoutRef.current) clearTimeout(timeoutRef.current); // Prevent memory leaks on unmount
+        };
+    }, [fetchHabits]); 
 
     const openArchiveModal = (habitId) => {
         setSelectedHabitId(habitId);
@@ -83,27 +92,11 @@ const Dashboard = ({ user, onLogout }) => {
 
     const handleArchiveToggle = async () => {
         if (!selectedHabitId) return;
-
-        const token = localStorage.getItem('token');
         try {
-            const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/habits/${selectedHabitId}/archive`, {
-                method: 'PATCH',
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-
+            const response = await apiRequest(`/habits/${selectedHabitId}/archive`, 'PATCH');
             if (response.ok) {
                 toast.success(activeTab === 'active' ? "Habit archived" : "Habit unarchived");
-                
-                // Animate and remove from list
-                setExitingHabits(prev => new Set(prev).add(selectedHabitId));
-                setTimeout(() => {
-                    setHabits(prev => prev.filter(h => h._id !== selectedHabitId));
-                    setExitingHabits(prev => {
-                        const next = new Set(prev);
-                        next.delete(selectedHabitId);
-                        return next;
-                    });
-                }, 300);
+                animateCardExit(selectedHabitId);
             } else {
                 toast.error("Failed to update habit");
             }
@@ -114,27 +107,11 @@ const Dashboard = ({ user, onLogout }) => {
 
     const handleDelete = async () => {
         if (!selectedHabitId) return;
-
-        const token = localStorage.getItem('token');
         try {
-            const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/habits/${selectedHabitId}`, {
-                method: 'DELETE',
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-
+            const response = await apiRequest(`/habits/${selectedHabitId}`, 'DELETE');
             if (response.ok) {
                 toast.success("Habit deleted permanently");
-                
-                // Animate and remove from list
-                setExitingHabits(prev => new Set(prev).add(selectedHabitId));
-                setTimeout(() => {
-                    setHabits(prev => prev.filter(h => h._id !== selectedHabitId));
-                    setExitingHabits(prev => {
-                        const next = new Set(prev);
-                        next.delete(selectedHabitId);
-                        return next;
-                    });
-                }, 300);
+                animateCardExit(selectedHabitId);
             } else {
                 toast.error("Failed to delete habit");
             }
@@ -143,64 +120,60 @@ const Dashboard = ({ user, onLogout }) => {
         }
     };
 
+    // Isolated structural animation handler
+    const animateCardExit = (id) => {
+        setExitingHabits(prev => new Set(prev).add(id));
+        timeoutRef.current = setTimeout(() => {
+            setHabits(prev => prev.filter(h => h._id !== id));
+            setExitingHabits(prev => {
+                const next = new Set(prev);
+                next.delete(id);
+                return next;
+            });
+        }, 300);
+    };
+
     const handleMarkDone = (habitId) => {
         const habit = habits.find(h => h._id === habitId);
         if (habit && habit.completedToday) {
             toast.success("Already done today! Great job! 🎉");
             return;
         }
-
-        // Open Reflection Modal
         setPendingHabitId(habitId);
         setPendingHabitTitle(habit ? habit.title : 'this habit');
         setIsReflectionModalOpen(true);
     };
 
     const handleReflectionSubmit = async ({ mood, note }) => {
-        const token = localStorage.getItem('token');
-        if (!token) {
-            toast.error("Please login first");
-            return;
-        }
-
         try {
-            const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/activity/log`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify({ 
-                    userId: user._id, 
-                    habitId: pendingHabitId,
-                    mood,
-                    note
-                })
+            const response = await apiRequest('/activity/log', 'POST', {
+                userId: user._id,
+                habitId: pendingHabitId,
+                mood,
+                note
             });
 
-            const data = await response.json();
-
             if (response.ok) {
-                toast.success("Done! Logged with " + mood);
+                toast.success(`Done! Logged with ${mood}`);
                 
-                // Optimistic update
+                // Pure declarative local updates inside component state boundaries
                 setHabits(prev => prev.map(h => {
                     if (h._id === pendingHabitId) {
+                        const nextStreak = (h.currentStreak || 0) + 1;
                         return {
                             ...h,
                             completedToday: true,
-                            currentStreak: (h.currentStreak || 0) + 1,
-                            maxStreak: Math.max((h.maxStreak || 0), (h.currentStreak || 0) + 1)
+                            currentStreak: nextStreak,
+                            maxStreak: Math.max((h.maxStreak || 0), nextStreak)
                         };
                     }
                     return h;
                 }));
-                setRefreshKey(prev => prev + 1);
                 setIsReflectionModalOpen(false);
             } else {
+                const data = await response.json();
                 toast.error(data.message || "Could not log activity");
             }
-
         } catch (error) {
             console.error("Log error:", error);
             toast.error("Network connection failed");
@@ -246,10 +219,8 @@ const Dashboard = ({ user, onLogout }) => {
                                              <button
                                                  key={t}
                                                  onClick={(e) => {
-                                                     e.stopPropagation(); // prevent closing if clicking inside logic is messy
+                                                     e.stopPropagation(); 
                                                      setTheme(t);
-                                                     // Optional: close dropdown if desired, but user might want to see the change first.
-                                                     // setShowProfile(false); 
                                                  }}
                                                  className={`flex-1 flex items-center justify-center py-1.5 rounded-md text-xs font-medium transition-all ${theme === t ? 'bg-white dark:bg-[#222] text-[#002a20] dark:text-white shadow-sm ring-1 ring-black/5 dark:ring-white/10' : 'text-[#002a20]/60 dark:text-gray-400 hover:text-[#002a20] dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/5'}`}
                                                  title={t.charAt(0).toUpperCase() + t.slice(1)}
@@ -282,7 +253,6 @@ const Dashboard = ({ user, onLogout }) => {
             </nav>
 
             <main className="max-w-6xl mx-auto px-6 py-10 space-y-12">
-                
                 {/* Header & Add Button */}
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
@@ -331,6 +301,7 @@ const Dashboard = ({ user, onLogout }) => {
                             onArchive={openArchiveModal}
                             onDelete={openDeleteModal}
                             onMarkDone={handleMarkDone}
+                            theme={theme}
                         />
                     ))}
                 </div>
@@ -350,16 +321,14 @@ const Dashboard = ({ user, onLogout }) => {
                 )}
             </main>
 
-            {/* CREATE HABIT MODAL (New & Improved) */}
+            {/* CREATE HABIT MODAL */}
             {isCreateModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                    {/* Blurred Backdrop */}
                     <div 
                         className="absolute inset-0 bg-[#002a20]/20 dark:bg-black/80 backdrop-blur-sm transition-opacity duration-300"
                         onClick={() => setIsCreateModalOpen(false)}
                     ></div>
 
-                    {/* Modal Content */}
                     <div className="relative w-full max-w-lg bg-[#fff8e1] dark:bg-[#111] border border-[#002a20]/10 dark:border-white/10 rounded-3xl shadow-2xl p-8 animate-in fade-in zoom-in-95 duration-200 transition-colors">
                         <div className="flex justify-between items-center mb-6">
                             <h2 className="text-2xl font-bold text-[#002a20] dark:text-white">Create New Habit</h2>
@@ -371,13 +340,12 @@ const Dashboard = ({ user, onLogout }) => {
                             </button>
                         </div>
                         
-                        {/* Wrapper for HabitForm */}
                         <div className="max-h-[70vh] overflow-y-auto custom-scrollbar dark:text-white">
                             <HabitForm onHabitCreated={(newHabit) => { 
                                 if (newHabit) {
                                     setHabits(prev => [newHabit, ...prev]);
                                 } else {
-                                    fetchHabits(); // Fallback
+                                    fetchHabits();
                                 }
                                 setIsCreateModalOpen(false); 
                             }} />
@@ -386,7 +354,6 @@ const Dashboard = ({ user, onLogout }) => {
                 </div>
             )}
 
-            {/* Archive Confirmation Modal */}
             <ConfirmModal
                 isOpen={isArchiveModalOpen}
                 onClose={() => setIsArchiveModalOpen(false)}
@@ -399,7 +366,6 @@ const Dashboard = ({ user, onLogout }) => {
                 confirmColor={activeTab === 'active' ? "bg-yellow-600 hover:bg-yellow-500" : "bg-green-600 hover:bg-green-500"}
             />
 
-            {/* Delete Confirmation Modal */}
             <ConfirmModal
                 isOpen={isDeleteModalOpen}
                 onClose={() => setIsDeleteModalOpen(false)}
@@ -410,7 +376,6 @@ const Dashboard = ({ user, onLogout }) => {
                 confirmColor="bg-red-600 hover:bg-red-500"
             />
 
-            {/* Reflection Modal */}
             <ReflectionModal
                 isOpen={isReflectionModalOpen}
                 onClose={() => setIsReflectionModalOpen(false)}

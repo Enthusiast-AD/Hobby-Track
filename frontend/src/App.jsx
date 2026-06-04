@@ -54,7 +54,7 @@ function App() {
 
   return (
     <div className="min-h-screen">
-       <Toaster position="bottom-right" />
+       <Toaster position="bottom-center"/>
        
        <BrowserRouter>
           <Routes>
