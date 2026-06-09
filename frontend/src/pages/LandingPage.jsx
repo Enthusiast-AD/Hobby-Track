@@ -106,43 +106,108 @@ const LandingPage = () => {
 
                     </div>
 
-                    <div className="relative h-[600px] w-[500%] left-[-40%] md:w-auto md:left-0 flex items-center justify-center hidden md:flex">
-                        {/* Abstract Wave Art */}
-                        <div className="absolute right-[-20%] top-1/2 -translate-y-1/2 w-[140%] h-[140%] pointer-events-none">
-                            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
-                                <path fill="#002a20" d="M42.7,-73.2C55.9,-67.1,67.3,-56.9,76,-44.5C84.7,-32.1,90.7,-17.5,88.4,-3.5C86.1,10.5,75.5,23.9,65.8,35.6C56.1,47.3,47.3,57.3,36.7,64.2C26.1,71.1,13.7,74.9,-0.3,75.4C-14.3,75.9,-30,73.1,-43.3,66C-56.6,58.9,-67.5,47.5,-75.4,34.1C-83.3,20.7,-88.2,5.3,-84.8,-8.4C-81.4,-22.1,-69.7,-34.1,-57.8,-43.6C-45.9,-53.1,-33.8,-60.1,-21.3,-66.6C-8.8,-73.1,4.1,-79.1,17.2,-79.8C30.3,-80.5,43.6,-75.9,42.7,-73.2Z" transform="translate(100 100) scale(1.1)" />
-                                <path fill="#047857" d="M45.7,-76.3C58.3,-69.3,67.2,-55.6,73.5,-41.8C79.8,-28,83.5,-14,81.4,-1.2C79.3,11.6,71.4,23.1,62.6,33.3C53.8,43.4,44.1,52.1,33.2,58.8C22.3,65.5,10.2,70.1,-1.5,72.7C-13.2,75.3,-24.5,75.8,-35.3,70.3C-46.1,64.8,-56.4,53.2,-64.8,40.7C-73.2,28.2,-79.8,14.8,-80.7,0.9C-81.6,-13,-76.8,-27.4,-67.7,-39.3C-58.6,-51.2,-45.2,-60.7,-31.8,-67.2C-18.4,-73.8,-5,-77.5,7.7,-78.8L20.4,-80.1Z" transform="translate(110 100) scale(1.1)" className="opacity-40 mix-blend-multiply" />
-                            </svg>
-
-                            {/* Floating Cards */}
-                            <div className="absolute top-[35%] left-[15%] bg-white p-5 rounded-2xl shadow-2xl shadow-green-900/10 border border-[#002a20]/5 w-64 rotate-[-6deg] hover:rotate-0 hover:scale-105 transition-all duration-500 cursor-default">
-                                <div className="flex justify-between items-center mb-4">
-                                    <div className="h-2 w-20 bg-gray-100 rounded-full"></div>
-                                    <div className="h-6 w-6 bg-green-100 rounded-full flex items-center justify-center text-green-700 text-xs shadow-sm">
-                                        <CheckCircle2 size={12} />
+                    <div className="relative h-[600px] hidden md:flex items-center justify-center">
+                        {/* Professional Contribution Graph Visualization */}
+                        <div className="relative w-full max-w-lg">
+                            {/* Main Contribution Graph Card */}
+                            <div className="bg-white rounded-3xl shadow-2xl shadow-green-900/15 border border-[#002a20]/10 p-8 transform rotate-[-3deg] hover:rotate-0 transition-all duration-500">
+                                {/* Card Header */}
+                                <div className="flex items-center justify-between mb-6">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-10 h-10 bg-[#d4f5dd] rounded-xl flex items-center justify-center">
+                                            <GitCommit size={20} className="text-[#002a20]" />
+                                        </div>
+                                        <div>
+                                            <h4 className="font-bold text-[#002a20]">Your Consistency</h4>
+                                            <p className="text-xs text-gray-400 font-medium">Last 12 months</p>
+                                        </div>
+                                    </div>
+                                    <div className="px-3 py-1 bg-green-100 rounded-full">
+                                        <span className="text-xs font-bold text-green-700">+24% vs last year</span>
                                     </div>
                                 </div>
-                                <div className="space-y-3">
-                                    <div className="h-2 w-full bg-gray-50 rounded-full"></div>
-                                    <div className="h-2 w-3/4 bg-gray-50 rounded-full"></div>
-                                    <div className="grid grid-cols-7 gap-1 mt-4">
-                                        {Array.from({ length: 14 }).map((_, i) => (
-                                            <div key={i} className={`aspect-square rounded-sm ${[0, 1, 3, 4, 5, 7, 8, 10, 11, 13].includes(i) ? 'bg-[#002a20]' : 'bg-green-100'}`}></div>
-                                        ))}
+                                
+                                {/* Contribution Grid - 52 weeks x 7 days */}
+                                <div className="flex gap-[3px] overflow-hidden">
+                                    {Array.from({ length: 52 }).map((_, weekIndex) => (
+                                        <div key={weekIndex} className="flex flex-col gap-[3px]">
+                                            {Array.from({ length: 7 }).map((_, dayIndex) => {
+                                                // Generate pseudo-random but consistent intensity based on position
+                                                const intensity = Math.sin(weekIndex * 0.5 + dayIndex * 0.3) * 0.5 + 0.5;
+                                                let bgColor = 'bg-gray-100';
+                                                if (intensity > 0.75) bgColor = 'bg-[#002a20]';
+                                                else if (intensity > 0.5) bgColor = 'bg-[#047857]';
+                                                else if (intensity > 0.25) bgColor = 'bg-[#10b981]';
+                                                else if (intensity > 0.1) bgColor = 'bg-[#6ee7b7]';
+                                                
+                                                return (
+                                                    <div 
+                                                        key={dayIndex} 
+                                                        className={`w-3 h-3 rounded-sm ${bgColor} transition-all duration-300 hover:scale-125 hover:rounded-md`}
+                                                    />
+                                                );
+                                            })}
+                                        </div>
+                                    ))}
+                                </div>
+                                
+                                {/* Stats Row */}
+                                <div className="flex items-center justify-between mt-6 pt-6 border-t border-gray-100">
+                                    <div>
+                                        <p className="text-2xl font-bold text-[#002a20]">3,240</p>
+                                        <p className="text-xs text-gray-400 font-medium uppercase tracking-wider">Contributions</p>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xs text-gray-400">Less</span>
+                                        <div className="flex gap-1">
+                                            <div className="w-3 h-3 bg-gray-100 rounded-sm"></div>
+                                            <div className="w-3 h-3 bg-[#6ee7b7] rounded-sm"></div>
+                                            <div className="w-3 h-3 bg-[#10b981] rounded-sm"></div>
+                                            <div className="w-3 h-3 bg-[#047857] rounded-sm"></div>
+                                            <div className="w-3 h-3 bg-[#002a20] rounded-sm"></div>
+                                        </div>
+                                        <span className="text-xs text-gray-400">More</span>
                                     </div>
                                 </div>
                             </div>
-
-                            <div className="absolute top-[55%] right-[20%] bg-white p-5 rounded-2xl shadow-2xl shadow-green-900/10 border border-[#002a20]/5 w-60 rotate-[3deg] hover:rotate-0 hover:scale-105 transition-all duration-500 cursor-default z-10">
-                                <div className="flex gap-1 mb-2">
-                                    {[1, 1, 1, 1, 0, 1, 1].map((a, i) => (
-                                        <div key={i} className={`h-8 w-full rounded-sm ${a ? 'bg-green-500' : 'bg-gray-100'}`}></div>
+                            
+                            {/* Floating Streak Card - Positioned top right */}
+                            <div className="absolute -top-4 -right-8 bg-white rounded-2xl shadow-xl shadow-green-900/10 border border-[#002a20]/5 p-5 transform rotate-[6deg] hover:rotate-0 hover:scale-105 transition-all duration-500 cursor-default w-56">
+                                <div className="flex items-center gap-3 mb-4">
+                                    <div className="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center">
+                                        <span className="text-lg">🔥</span>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs text-gray-400 font-medium uppercase tracking-wider">Current Streak</p>
+                                        <p className="text-xl font-bold text-[#002a20]">47 Days</p>
+                                    </div>
+                                </div>
+                                <div className="flex gap-1">
+                                    {[1, 1, 1, 1, 1, 1, 0].map((active, i) => (
+                                        <div key={i} className={`flex-1 h-10 rounded-md flex items-center justify-center ${active ? 'bg-[#002a20]' : 'bg-gray-100'}`}>
+                                            {active && <CheckCircle2 size={16} className="text-white" />}
+                                        </div>
                                     ))}
                                 </div>
-                                <div className="flex justify-between items-center mt-3">
-                                    <div className="text-xs font-bold text-gray-400 uppercase tracking-wider">Weekly Streak</div>
-                                    <div className="text-lg font-bold text-[#002a20]">6 Days</div>
+                                <p className="text-xs text-gray-400 mt-2 text-center">Keep it up! One more day to beat your record.</p>
+                            </div>
+                            
+                            {/* Daily Progress Card - Positioned bottom left */}
+                            <div className="absolute -bottom-6 -left-6 bg-[#002a20] rounded-2xl shadow-xl shadow-green-900/20 p-5 transform rotate-[-4deg] hover:rotate-0 hover:scale-105 transition-all duration-500 cursor-default w-48">
+                                <p className="text-xs text-green-400 font-medium uppercase tracking-wider mb-1">Today's Progress</p>
+                                <div className="flex items-end gap-2 mb-3">
+                                    <p className="text-3xl font-bold text-white">5</p>
+                                    <p className="text-sm text-green-400 mb-1">/ 6 habits</p>
                                 </div>
+                                <div className="w-full bg-green-900 rounded-full h-2">
+                                    <div className="bg-green-400 h-2 rounded-full transition-all duration-500" style={{ width: '83%' }}></div>
+                                </div>
+                            </div>
+                            
+                            {/* Decorative Elements */}
+                            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] -z-10">
+                                <div className="absolute top-0 left-1/4 w-32 h-32 bg-[#d4f5dd] rounded-full filter blur-3xl opacity-60"></div>
+                                <div className="absolute bottom-0 right-1/4 w-40 h-40 bg-green-300 rounded-full filter blur-3xl opacity-40"></div>
                             </div>
                         </div>
                     </div>
