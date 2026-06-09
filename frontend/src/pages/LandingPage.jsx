@@ -347,8 +347,8 @@ const LandingPage = () => {
                                     </div>
                                     <Link to="/signup" className="inline-block px-8 py-4 bg-[#002a20] text-white rounded-xl font-bold hover:bg-[#064e3b] transition-colors">Explore Graphs</Link>
                                 </div>
-                                {/* <div className="flex-1 bg-[#f8fafc] rounded-2xl p-8 w-full min-h-[300px] flex items-center justify-center relative overflow-hidden group"> */}
-                                    {/* <div className="absolute inset-0 opacity-[0.03] bg-[linear-gradient(45deg,#002a20_25%,transparent_25%,transparent_75%,#002a20_75%,#002a20),linear-gradient(45deg,#002a20_25%,transparent_25%,transparent_75%,#002a20_75%,#002a20)] [background-size:20px_20px] [background-position:0_0,10px_10px]"></div> */}
+                                <div className="flex-1 bg-[#f8fafc] rounded-2xl p-8 w-full min-h-[300px] flex items-center justify-center relative overflow-hidden group">
+                                    <div className="absolute inset-0 opacity-[0.03] bg-[linear-gradient(45deg,#002a20_25%,transparent_25%,transparent_75%,#002a20_75%,#002a20),linear-gradient(45deg,#002a20_25%,transparent_25%,transparent_75%,#002a20_75%,#002a20)] [background-size:20px_20px] [background-position:0_0,10px_10px]"></div>
                                     <div className="relative z-10 grid gap-2 transform rotate-[-2deg] group-hover:rotate-0 transition-transform duration-500">
                                         <div className="flex gap-2">
                                             {Array.from({ length: 12 }).map((_, i) => <div key={`r1-${i}`} className={`w-6 h-6 rounded-sm ${Math.random() > 0.5 ? 'bg-[#002a20]' : 'bg-gray-200'}`}></div>)}
@@ -360,16 +360,16 @@ const LandingPage = () => {
                                             {Array.from({ length: 12 }).map((_, i) => <div key={`r3-${i}`} className={`w-6 h-6 rounded-sm ${Math.random() > 0.7 ? 'bg-[#10b981]' : 'bg-gray-200'}`}></div>)}
                                         </div>
                                     </div>
-                                {/* </div> */}
+                                </div>
                             </div>
 
                             {/* Feature 2 (Grid) */}
                             <div className="grid md:grid-cols-2 gap-8">
                                 <div className="bg-[#e0f2fe] rounded-[2.5rem] p-10 md:p-14 shadow-sm border border-blue-100 hover:shadow-xl transition-shadow duration-500 relative overflow-hidden">
                                     <div className="relative z-10">
-                                        {/* <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mb-8 shadow-sm">
-                                <Target size={32} className="text-blue-600" />
-                            </div> */}
+                                        <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mb-8 shadow-sm">
+                                            <Target size={32} className="text-blue-600" />
+                                        </div>
                                         <h3 className="text-3xl font-bold mb-4">Focus Mode</h3>
                                         <p className="text-[#002a20]/60 mb-8 text-lg">
                                             Enter a distraction-free zone designed to help you execute your habits. Timer, ambient sounds, and zero clutter.
@@ -389,9 +389,9 @@ const LandingPage = () => {
 
                                 <div className="bg-[#f3e8ff] rounded-[2.5rem] p-10 md:p-14 shadow-sm border border-purple-100 hover:shadow-xl transition-shadow duration-500 relative overflow-hidden">
                                     <div className="relative z-10">
-                                        {/* <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mb-8 shadow-sm">
-                                <Zap size={32} className="text-purple-600" />
-                            </div> */}
+                                        <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mb-8 shadow-sm">
+                                            <Zap size={32} className="text-purple-600" />
+                                        </div>
                                         <h3 className="text-3xl font-bold mb-4">Streaks & Gamification</h3>
                                         <p className="text-[#002a20]/60 mb-8 text-lg">
                                             Keep the chain alive. Earn badges and watch your consistency score rise as you stick to your plan.
