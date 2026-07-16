@@ -5,6 +5,7 @@ import {ApiError} from "../utils/ApiError.js"
 import mongoose from "mongoose"; 
 import { isValidObjectId } from "mongoose";
 import {Habit} from "../models/habit.js";
+import {User} from "../models/user.js";
 
 const getUserStats = asyncHandler(async (req, res) => {
     const userId = req.params.userId;
@@ -53,8 +54,10 @@ const getUserStats = asyncHandler(async (req, res) => {
         } else {
             const prev = new Date(dates[i-1]);
             const curr = new Date(dates[i]);
-            const diffTime = Math.abs(curr - prev);
-            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+            prev.setHours(12, 0, 0, 0);
+            curr.setHours(12, 0, 0, 0);
+            const diffTime = curr - prev;
+            const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24)); 
             
             if (diffDays === 1) {
                 currentSequence++;
@@ -67,26 +70,34 @@ const getUserStats = asyncHandler(async (req, res) => {
     
     // Current Streak
     let currentStreak = 0;
-    const today = new Date();
-    const todayStr = today.toISOString().split('T')[0];
-    
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString().split('T')[0];
-    
-    const hasToday = dates.includes(todayStr);
-    const hasYesterday = dates.includes(yesterdayStr);
-    
-    if (hasToday || hasYesterday) {
-        let checkDate = hasToday ? new Date(today) : new Date(yesterday);
+    if (dates.length > 0) {
+        const today = new Date();
+        today.setUTCHours(12, 0, 0, 0);
         
-        while (true) {
-            const checkStr = checkDate.toISOString().split('T')[0];
-            if (dates.includes(checkStr)) {
-                currentStreak++;
-                checkDate.setDate(checkDate.getDate() - 1);
-            } else {
-                break;
+        const lastDateStr = dates[dates.length - 1];
+        const lastDate = new Date(lastDateStr);
+        lastDate.setUTCHours(12, 0, 0, 0);
+        
+        const diffTime = today - lastDate;
+        const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+        
+        if (diffDays <= 1) {
+            currentStreak = 1;
+            let i = dates.length - 1;
+            while (i > 0) {
+                const curr = new Date(dates[i]);
+                const prev = new Date(dates[i-1]);
+                curr.setHours(12, 0, 0, 0);
+                prev.setHours(12, 0, 0, 0);
+                const diff = curr - prev;
+                const gap = Math.round(diff / (1000 * 60 * 60 * 24));
+                
+                if (gap === 1) {
+                    currentStreak++;
+                    i--;
+                } else {
+                    break;
+                }
             }
         }
     }
@@ -99,6 +110,11 @@ const getActivitiesByDate = asyncHandler(async (req, res) => {
     
     if(!isValidObjectId(userId)) {
         throw new ApiError(400, "Invalid user ID");
+    }
+
+    // Secure daily logs details to owner only
+    if (req.user._id.toString() !== userId) {
+        throw new ApiError(403, "You are not authorized to view these detailed activity logs");
     }
 
     const start = new Date(date);
@@ -119,10 +135,19 @@ const getActivitiesByDate = asyncHandler(async (req, res) => {
 });
 
 const createActivityLog = asyncHandler(async (req, res) => {
-    const { userId, habitId, duration, note, mood } = req.body;
+    const { userId, habitId, duration, note, mood, localDate } = req.body;
     
-    if(!isValidObjectId(userId) || !isValidObjectId(habitId)) {
-        throw new ApiError(400, "Invalid user ID or habit ID");
+    if(!isValidObjectId(userId)) {
+        throw new ApiError(400, "Invalid user ID");
+    }
+
+    // Secure log creation to owner only
+    if (req.user._id.toString() !== userId) {
+        throw new ApiError(403, "You cannot log activity for another user");
+    }
+
+    if (!habitId) {
+        throw new ApiError(400, "Habit ID is required");
     }
 
     const habit = await Habit.findById(habitId);
@@ -132,18 +157,27 @@ const createActivityLog = asyncHandler(async (req, res) => {
 
     // Removed check for archived habit to allow logging in archive mode
 
+    let checkDateStart, checkDateEnd;
+    let logDate;
 
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-
-    const todayEnd = new Date();
-    todayEnd.setHours(23, 59, 59, 999);
+    if (localDate) {
+        const [year, month, day] = localDate.split('-').map(Number);
+        checkDateStart = new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
+        checkDateEnd = new Date(Date.UTC(year, month - 1, day, 23, 59, 59, 999));
+        logDate = new Date(Date.UTC(year, month - 1, day, 12, 0, 0, 0)); // Midday UTC for safety
+    } else {
+        checkDateStart = new Date();
+        checkDateStart.setHours(0, 0, 0, 0);
+        checkDateEnd = new Date();
+        checkDateEnd.setHours(23, 59, 59, 999);
+        logDate = new Date();
+    }
 
     if (habit.type === 'daily') {
         const existingLog = await ActivityLog.findOne({
             userId,
             habitId,
-            date: { $gte: todayStart, $lte: todayEnd }
+            date: { $gte: checkDateStart, $lte: checkDateEnd }
         });
 
         if (existingLog) {
@@ -175,7 +209,7 @@ const createActivityLog = asyncHandler(async (req, res) => {
     const newLog  = await ActivityLog.create({
         userId,
         habitId,
-        date: new Date(),
+        date: logDate,
         count: 1,
         duration: duration ? Number(duration) : 0,
         note: note || '',
@@ -183,22 +217,32 @@ const createActivityLog = asyncHandler(async (req, res) => {
     });
 
     // Update Streak Logic
-    const now = new Date();
-    const today = new Date(now);
-    today.setHours(0, 0, 0, 0);
-
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
+    let clientToday, clientYesterday;
+    if (localDate) {
+        const [year, month, day] = localDate.split('-').map(Number);
+        clientToday = new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
+        clientYesterday = new Date(Date.UTC(year, month - 1, day - 1, 0, 0, 0, 0));
+    } else {
+        const now = new Date();
+        clientToday = new Date(now);
+        clientToday.setHours(0, 0, 0, 0);
+        clientYesterday = new Date(clientToday);
+        clientYesterday.setDate(clientYesterday.getDate() - 1);
+    }
 
     let lastCompleted = habit.lastCompletedDate ? new Date(habit.lastCompletedDate) : null;
     if (lastCompleted) {
-        lastCompleted.setHours(0, 0, 0, 0);
+        lastCompleted.setUTCHours(0, 0, 0, 0);
     }
 
-    if (lastCompleted && lastCompleted.getTime() === yesterday.getTime()) {
+    const lastCompletedTime = lastCompleted ? lastCompleted.getTime() : null;
+    const yesterdayTime = clientYesterday.getTime();
+    const todayTime = clientToday.getTime();
+
+    if (lastCompletedTime && lastCompletedTime === yesterdayTime) {
         habit.currentStreak += 1;
-    } else if (lastCompleted && lastCompleted.getTime() === today.getTime()) {
-        // Already done today, shouldn't happen due to checks above, but keep streak same
+    } else if (lastCompletedTime && lastCompletedTime === todayTime) {
+        // Already done today, keep streak same
     } else {
         // Missed a day or first time
         habit.currentStreak = 1;
@@ -208,10 +252,260 @@ const createActivityLog = asyncHandler(async (req, res) => {
         habit.maxStreak = habit.currentStreak;
     }
 
-    habit.lastCompletedDate = now;
+    habit.lastCompletedDate = logDate;
     await habit.save();
 
     return res.status(201).json(new ApiResponse(201, newLog, "Activity log created successfully"));
 });
 
-export { getUserStats, createActivityLog, getActivitiesByDate };
+const getMonthlyWrapped = asyncHandler(async (req, res) => {
+    const { year, month } = req.params;
+    const userId = req.user._id;
+
+    const y = parseInt(year);
+    const m = parseInt(month) - 1; // JS Date month is 0-indexed (0 = Jan)
+
+    if (isNaN(y) || isNaN(m) || m < 0 || m > 11) {
+        throw new ApiError(400, "Invalid year or month parameters");
+    }
+
+    const startDate = new Date(Date.UTC(y, m, 1, 0, 0, 0, 0));
+    const endDate = new Date(Date.UTC(y, m + 1, 1, 0, 0, 0, 0)); // Start of next month
+    const totalDaysInMonth = new Date(y, m + 1, 0).getDate(); // last day of current month
+
+    // Match logs in the month
+    const logs = await ActivityLog.find({
+        userId,
+        date: { $gte: startDate, $lt: endDate }
+    }).populate("habitId", "title currentStreak maxStreak");
+
+    if (logs.length === 0) {
+        return res.status(200).json(new ApiResponse(200, {
+            hasData: false,
+            month: new Date(y, m).toLocaleString("en-US", { month: "long" }),
+            year: y
+        }, "No activity found for this month"));
+    }
+
+    // 1. Total check-ins
+    const totalCompletions = logs.length;
+
+    // 2. MVP Habit (most logs)
+    const habitCounts = {};
+    let totalFocusDuration = 0;
+    logs.forEach(log => {
+        const id = log.habitId?._id?.toString();
+        if (id) {
+            habitCounts[id] = (habitCounts[id] || 0) + 1;
+        }
+        totalFocusDuration += log.duration || 0;
+    });
+
+    let mvpHabitId = null;
+    let mvpCount = 0;
+    Object.entries(habitCounts).forEach(([id, count]) => {
+        if (count > mvpCount) {
+            mvpCount = count;
+            mvpHabitId = id;
+        }
+    });
+
+    let topHabit = { title: "No habit", count: 0, streak: 0 };
+    if (mvpHabitId) {
+        const targetLog = logs.find(log => log.habitId?._id?.toString() === mvpHabitId);
+        if (targetLog && targetLog.habitId) {
+            topHabit = {
+                title: targetLog.habitId.title,
+                count: mvpCount,
+                streak: targetLog.habitId.maxStreak || targetLog.habitId.currentStreak || 0
+            };
+        }
+    }
+
+    // 3. Completion Rate: unique active days / total days
+    const uniqueDays = new Set(logs.map(log => new Date(log.date).toISOString().split('T')[0]));
+    const completionRate = Math.round((uniqueDays.size / totalDaysInMonth) * 100);
+
+    // 4. Power Hours (peak hour range)
+    const hourCounts = {};
+    logs.forEach(log => {
+        const hour = new Date(log.date).getHours();
+        hourCounts[hour] = (hourCounts[hour] || 0) + 1;
+    });
+
+    let peakHour = 9; // Default 9 AM
+    let maxHourCount = 0;
+    Object.entries(hourCounts).forEach(([hour, count]) => {
+        if (count > maxHourCount) {
+            maxHourCount = count;
+            peakHour = parseInt(hour);
+        }
+    });
+
+    const startHourStr = String(peakHour).padStart(2, '0');
+    const endHourStr = String((peakHour + 3) % 24).padStart(2, '0');
+    const productiveTime = `${startHourStr}:00 – ${endHourStr}:00`;
+
+    // 5. Persona determination
+    let persona = "The Catalyst";
+    let personaDesc = "You are constantly building momentum. Each check-in is a vote for the person you want to become.";
+
+    if (completionRate >= 85) {
+        persona = "The Consistency Machine";
+        personaDesc = "You don’t rely on motivation. You rely on discipline. Your progress compounds daily.";
+    } else if (totalFocusDuration >= 120) {
+        persona = "The Deep Worker";
+        personaDesc = "You lock in and avoid distractions. Your focus blocks are paving the way to mastery.";
+    } else if (peakHour >= 5 && peakHour < 9) {
+        persona = "The Early Bird";
+        personaDesc = "You win the morning, you win the day. Checking off habits before others wake up is your superpower.";
+    } else if (peakHour >= 21 || peakHour < 4) {
+        persona = "The Night Owl";
+        personaDesc = "You thrive when the world goes quiet. Late-night sessions are where your best work happens.";
+    }
+
+    const monthName = new Date(y, m).toLocaleString("en-US", { month: "long" });
+
+    return res.status(200).json(new ApiResponse(200, {
+        hasData: true,
+        month: monthName,
+        year: y,
+        total: totalCompletions,
+        topHabit,
+        completionRate,
+        productiveTime,
+        persona,
+        personaDesc
+    }, "Monthly Wrapped generated successfully"));
+});
+
+const getPublicWrapped = asyncHandler(async (req, res) => {
+    const { username, year, month } = req.params;
+
+    const user = await User.findOne({ username });
+    if (!user) {
+        throw new ApiError(404, "User not found");
+    }
+
+    const userId = user._id;
+
+    const y = parseInt(year);
+    const m = parseInt(month) - 1; // JS Date month is 0-indexed (0 = Jan)
+
+    if (isNaN(y) || isNaN(m) || m < 0 || m > 11) {
+        throw new ApiError(400, "Invalid year or month parameters");
+    }
+
+    const startDate = new Date(Date.UTC(y, m, 1, 0, 0, 0, 0));
+    const endDate = new Date(Date.UTC(y, m + 1, 1, 0, 0, 0, 0)); // Start of next month
+    const totalDaysInMonth = new Date(y, m + 1, 0).getDate(); // last day of current month
+
+    // Match logs in the month
+    const logs = await ActivityLog.find({
+        userId,
+        date: { $gte: startDate, $lt: endDate }
+    }).populate("habitId", "title currentStreak maxStreak");
+
+    if (logs.length === 0) {
+        return res.status(200).json(new ApiResponse(200, {
+            hasData: false,
+            month: new Date(y, m).toLocaleString("en-US", { month: "long" }),
+            year: y,
+            username: user.username
+        }, "No activity found for this month"));
+    }
+
+    // 1. Total check-ins
+    const totalCompletions = logs.length;
+
+    // 2. MVP Habit (most logs)
+    const habitCounts = {};
+    let totalFocusDuration = 0;
+    logs.forEach(log => {
+        const id = log.habitId?._id?.toString();
+        if (id) {
+            habitCounts[id] = (habitCounts[id] || 0) + 1;
+        }
+        totalFocusDuration += log.duration || 0;
+    });
+
+    let mvpHabitId = null;
+    let mvpCount = 0;
+    Object.entries(habitCounts).forEach(([id, count]) => {
+        if (count > mvpCount) {
+            mvpCount = count;
+            mvpHabitId = id;
+        }
+    });
+
+    let topHabit = { title: "No habit", count: 0, streak: 0 };
+    if (mvpHabitId) {
+        const targetLog = logs.find(log => log.habitId?._id?.toString() === mvpHabitId);
+        if (targetLog && targetLog.habitId) {
+            topHabit = {
+                title: targetLog.habitId.title,
+                count: mvpCount,
+                streak: targetLog.habitId.maxStreak || targetLog.habitId.currentStreak || 0
+            };
+        }
+    }
+
+    // 3. Completion Rate: unique active days / total days
+    const uniqueDays = new Set(logs.map(log => new Date(log.date).toISOString().split('T')[0]));
+    const completionRate = Math.round((uniqueDays.size / totalDaysInMonth) * 100);
+
+    // 4. Power Hours (peak hour range)
+    const hourCounts = {};
+    logs.forEach(log => {
+        const hour = new Date(log.date).getHours();
+        hourCounts[hour] = (hourCounts[hour] || 0) + 1;
+    });
+
+    let peakHour = 9; // Default 9 AM
+    let maxHourCount = 0;
+    Object.entries(hourCounts).forEach(([hour, count]) => {
+        if (count > maxHourCount) {
+            maxHourCount = count;
+            peakHour = parseInt(hour);
+        }
+    });
+
+    const startHourStr = String(peakHour).padStart(2, '0');
+    const endHourStr = String((peakHour + 3) % 24).padStart(2, '0');
+    const productiveTime = `${startHourStr}:00 – ${endHourStr}:00`;
+
+    // 5. Persona determination
+    let persona = "The Catalyst";
+    let personaDesc = "You are constantly building momentum. Each check-in is a vote for the person you want to become.";
+
+    if (completionRate >= 85) {
+        persona = "The Consistency Machine";
+        personaDesc = "You don’t rely on motivation. You rely on discipline. Your progress compounds daily.";
+    } else if (totalFocusDuration >= 120) {
+        persona = "The Deep Worker";
+        personaDesc = "You lock in and avoid distractions. Your focus blocks are paving the way to mastery.";
+    } else if (peakHour >= 5 && peakHour < 9) {
+        persona = "The Early Bird";
+        personaDesc = "You win the morning, you win the day. Checking off habits before others wake up is your superpower.";
+    } else if (peakHour >= 21 || peakHour < 4) {
+        persona = "The Night Owl";
+        personaDesc = "You thrive when the world goes quiet. Late-night sessions are where your best work happens.";
+    }
+
+    const monthName = new Date(y, m).toLocaleString("en-US", { month: "long" });
+
+    return res.status(200).json(new ApiResponse(200, {
+        hasData: true,
+        month: monthName,
+        year: y,
+        username: user.username,
+        total: totalCompletions,
+        topHabit,
+        completionRate,
+        productiveTime,
+        persona,
+        personaDesc
+    }, "Monthly Wrapped generated successfully"));
+});
+
+export { getUserStats, createActivityLog, getActivitiesByDate, getMonthlyWrapped, getPublicWrapped };

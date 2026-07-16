@@ -8,7 +8,9 @@ const habitSchema = new Schema({
     isArchived: {type: Boolean, default: false},
     currentStreak: {type: Number, default: 0},
     maxStreak: {type: Number, default: 0},
-    lastCompletedDate: {type: Date, default: null}
+    lastCompletedDate: {type: Date, default: null},
+    category: {type: String, default: 'General'},
+    color: {type: String, default: '#10b981'}
 }, {timestamps: true});
 
 export const Habit = mongoose.model('Habit', habitSchema);
