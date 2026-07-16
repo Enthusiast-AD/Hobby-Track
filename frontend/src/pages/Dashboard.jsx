@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { toast } from 'react-hot-toast';
 import { Link } from 'react-router-dom';
-import { LogOut, User, Plus, X, Archive, Sun, Moon, Monitor } from 'lucide-react';
+import { LogOut, User, Plus, X, Archive, Sun, Moon, Monitor, Sparkles, Flame, Trophy, CheckCircle2, Calendar, Target } from 'lucide-react';
 import HabitForm from '../components/HabitForm';
 import ConfirmModal from '../components/ConfirmModal';
 import ReflectionModal from '../components/ReflectionModal';
 import HabitCard, { HabitCardSkeleton } from '../components/HabitCard';
 import { useTheme } from '../context/ThemeContext';
+import ContributionGraph from '../components/ContributionGraph';
 
 // Centralized API handler to strip out cross-component header boilerplate
 const apiRequest = async (endpoint, method = 'GET', body = null) => {
@@ -30,6 +31,93 @@ const Dashboard = ({ user, onLogout }) => {
     const [isLoading, setIsLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('active'); 
     const [exitingHabits, setExitingHabits] = useState(new Set());
+    const [refreshKey, setRefreshKey] = useState(0);
+    const [selectedCategory, setSelectedCategory] = useState('All');
+    const [isWrappedSeen, setIsWrappedSeen] = useState(true);
+    const [hasWrappedData, setHasWrappedData] = useState(false);
+    const [statsData, setStatsData] = useState(null);
+
+    useEffect(() => {
+        const today = new Date();
+        let prevYear = today.getFullYear();
+        let prevMonth = today.getMonth(); // 0-indexed: e.g., July (6) -> June (5)
+        if (prevMonth === 0) {
+            prevMonth = 12;
+            prevYear -= 1;
+        }
+        const seen = localStorage.getItem(`wrapped_seen_${prevYear}_${prevMonth}`) === "true";
+        setIsWrappedSeen(seen);
+    }, []);
+
+    useEffect(() => {
+        const checkWrappedAvailability = async () => {
+            const token = localStorage.getItem('token');
+            if (!token) return;
+            try {
+                const today = new Date();
+                let prevYear = today.getFullYear();
+                let prevMonth = today.getMonth();
+                if (prevMonth === 0) {
+                    prevMonth = 12;
+                    prevYear -= 1;
+                }
+                
+                let response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/activity/wrapped/${prevYear}/${prevMonth}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                let result = await response.json();
+                if (response.ok && result.data && result.data.hasData) {
+                    setHasWrappedData(true);
+                } else {
+                    // Fallback to check current month
+                    const curYear = today.getFullYear();
+                    const curMonth = today.getMonth() + 1; // 1-indexed
+                    response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/activity/wrapped/${curYear}/${curMonth}`, {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    result = await response.json();
+                    if (response.ok && result.data && result.data.hasData) {
+                        setHasWrappedData(true);
+                    }
+                }
+            } catch (err) {
+                console.error("Error checking wrapped availability:", err);
+            }
+        };
+        checkWrappedAvailability();
+    }, [refreshKey]);
+
+    // Sync with global CommandPalette events
+    useEffect(() => {
+        const handleGlobalCheckIn = (e) => {
+            const checkedHabitId = e.detail;
+            setHabits(prev => prev.map(h => {
+                if (h._id === checkedHabitId) {
+                    const nextStreak = (h.currentStreak || 0) + 1;
+                    return {
+                        ...h,
+                        completedToday: true,
+                        currentStreak: nextStreak,
+                        maxStreak: Math.max((h.maxStreak || 0), nextStreak)
+                    };
+                }
+                return h;
+            }));
+            setRefreshKey(prev => prev + 1);
+        };
+
+        const handleGlobalOpenCreate = () => {
+            setIsCreateModalOpen(true);
+        };
+
+        window.addEventListener('habit-checked-in', handleGlobalCheckIn);
+        window.addEventListener('open-create-habit', handleGlobalOpenCreate);
+
+        return () => {
+            window.removeEventListener('habit-checked-in', handleGlobalCheckIn);
+            window.removeEventListener('open-create-habit', handleGlobalOpenCreate);
+        };
+    }, []);
     
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
@@ -150,11 +238,13 @@ const Dashboard = ({ user, onLogout }) => {
                 userId: user._id,
                 habitId: pendingHabitId,
                 mood,
-                note
+                note,
+                localDate: new Date().toLocaleDateString('en-CA')
             });
 
             if (response.ok) {
                 toast.success(`Done! Logged with ${mood}`);
+                setRefreshKey(prev => prev + 1);
                 
                 // Pure declarative local updates inside component state boundaries
                 setHabits(prev => prev.map(h => {
@@ -179,6 +269,17 @@ const Dashboard = ({ user, onLogout }) => {
             toast.error("Network connection failed");
         }
     };
+
+    const dailyHabits = habits.filter(h => h.type === 'daily');
+    const dailyCount = dailyHabits.length;
+    const completedCount = dailyHabits.filter(h => h.completedToday).length;
+    const completionRate = dailyCount > 0 ? Math.round((completedCount / dailyCount) * 100) : 0;
+
+    const categories = ['All', ...Array.from(new Set(habits.map(h => h.category || 'General')))];
+    const filteredHabits = habits.filter(h => {
+        if (selectedCategory === 'All') return true;
+        return (h.category || 'General') === selectedCategory;
+    });
 
     return (
         <div className="min-h-screen bg-[#fff8e1] dark:bg-black text-[#002a20] dark:text-white font-sans selection:bg-[#d4f5dd] dark:selection:bg-green-500/30 transition-colors duration-300">
@@ -240,6 +341,12 @@ const Dashboard = ({ user, onLogout }) => {
                                 >
                                     <User size={16} /> My Profile
                                 </Link>
+                                <Link
+                                    to="/wrapped"
+                                    className="w-full text-left px-3 py-2 rounded-lg hover:bg-purple-500/10 dark:hover:bg-purple-500/10 text-sm text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 font-medium transition-colors flex items-center gap-2"
+                                >
+                                    <Sparkles size={16} /> Rewatch Wrapped
+                                </Link>
                                 <button 
                                     onClick={onLogout} 
                                     className="w-full text-left px-3 py-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-sm text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 transition-colors flex items-center gap-2"
@@ -252,11 +359,11 @@ const Dashboard = ({ user, onLogout }) => {
                 </div>
             </nav>
 
-            <main className="max-w-6xl mx-auto px-6 py-10 space-y-12">
+            <main className="max-w-6xl mx-auto px-6 py-10 space-y-10">
                 {/* Header & Add Button */}
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
-                        <h2 className="text-3xl font-bold text-[#002a20] dark:text-white transition-colors">Your Habits</h2>
+                        <h2 className="text-3xl font-bold text-[#002a20] dark:text-white transition-colors">Your Dashboard</h2>
                         <p className="text-[#002a20]/60 dark:text-gray-400 mt-1 transition-colors">Consistency is the key to success.</p>
                     </div>
                     
@@ -285,6 +392,170 @@ const Dashboard = ({ user, onLogout }) => {
                         </button>
                     </div>
                 </div>
+                {/* Stats Bento Grid Row */}
+                {activeTab === 'active' && (
+                    !statsData ? (
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+                            {[...Array(6)].map((_, i) => (
+                                <div key={i} className="animate-pulse bg-[#fffcf7] dark:bg-[#08080a] border border-[#002a20]/5 dark:border-white/[0.04] rounded-[24px] p-5 min-h-[148px] flex flex-col justify-between">
+                                    <div className="flex justify-between items-start">
+                                        <div className="h-3 bg-neutral-250/20 dark:bg-white/5 rounded-full w-2/3" />
+                                        <div className="h-8 w-8 bg-neutral-250/20 dark:bg-white/5 rounded-xl" />
+                                    </div>
+                                    <div className="h-8 bg-neutral-250/20 dark:bg-white/5 rounded w-1/3 mt-6" />
+                                    <div className="h-3.5 bg-neutral-250/20 dark:bg-white/5 rounded-full w-4/5 mt-2" />
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                            {[
+                                {
+                                    label: "Today's Progress",
+                                    value: `${completionRate}%`,
+                                    customRender: (
+                                        <div className="flex items-center justify-between w-full mt-2">
+                                            <div className="relative w-14 h-14 shrink-0 flex items-center justify-center">
+                                                <svg className="-rotate-90 w-full h-full" viewBox="0 0 70 70">
+                                                    <circle cx="35" cy="35" r={28} stroke="rgba(16, 185, 129, 0.05)" strokeWidth="6" fill="none" className="dark:stroke-white/[0.05]" />
+                                                    {dailyCount > 0 && (
+                                                        <circle 
+                                                            cx="35" 
+                                                            cy="35" 
+                                                            r={28} 
+                                                            stroke="#10b981" 
+                                                            strokeWidth="6" 
+                                                            fill="none" 
+                                                            strokeLinecap="round" 
+                                                            strokeDasharray={2 * Math.PI * 28} 
+                                                            strokeDashoffset={2 * Math.PI * 28 - (completionRate / 100) * (2 * Math.PI * 28)}
+                                                            className="transition-all duration-700 ease-out"
+                                                        />
+                                                    )}
+                                                </svg>
+                                                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                                                    <span className="text-sm font-bold text-[#002a20] dark:text-white leading-none">
+                                                        {dailyCount > 0 ? completedCount : 0}
+                                                    </span>
+                                                    <span className="text-[8px] text-gray-400 dark:text-gray-500 mt-0.5 font-semibold">/ {dailyCount}</span>
+                                                </div>
+                                            </div>
+                                            <div className="text-right pl-2 min-w-0">
+                                                <h4 className="font-bold text-xs text-[#002a20] dark:text-white truncate max-w-[85px] leading-tight">
+                                                    {dailyCount === 0 ? 'Set Habit' : completionRate === 100 ? 'All Done! 🎉' : 'Keep it up!'}
+                                                </h4>
+                                                <p className="text-[10px] text-gray-405 dark:text-gray-500 mt-1 leading-tight truncate">
+                                                    {dailyCount === 0 ? 'Add a habit' : 'Daily habits'}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    )
+                                },
+                                {
+                                    label: "Current Streak",
+                                    value: statsData.streaks?.current || 0,
+                                    icon: Flame,
+                                    color: "text-orange-500 bg-orange-500/10",
+                                    note: (statsData.streaks?.current || 0) > 0 ? "You're locked in!" : "Complete habit to start!"
+                                },
+                                {
+                                    label: "Best Streak",
+                                    value: statsData.streaks?.max || 0,
+                                    icon: Trophy,
+                                    color: "text-yellow-500 bg-yellow-500/10",
+                                    note: (statsData.streaks?.max || 0) > 0 ? "Personal record streak" : "Build your first record!"
+                                },
+                                {
+                                    label: "Total Logs",
+                                    value: statsData.totalContributions || 0,
+                                    icon: CheckCircle2,
+                                    color: "text-emerald-500 bg-emerald-500/10",
+                                    note: (statsData.totalContributions || 0) > 0 ? "Habit check-ins" : "No completions logged"
+                                },
+                                {
+                                    label: "Active Days",
+                                    value: statsData.activeDays || 0,
+                                    icon: Calendar,
+                                    color: "text-blue-500 bg-blue-500/10",
+                                    note: (statsData.activeDays || 0) > 0 ? "Days with activity" : "No active days logged"
+                                },
+                                {
+                                    label: "Consistency",
+                                    value: `${statsData.completionRate || 0}%`,
+                                    icon: Target,
+                                    color: "text-purple-500 bg-purple-500/10",
+                                    note: (statsData.completionRate || 0) > 0 ? "Overall success rate" : "Consistency rate score"
+                                }
+                            ].map((item) => {
+                                const Icon = item.icon;
+                                return (
+                                    <div
+                                        key={item.label}
+                                        className="bg-[#fffcf7] dark:bg-[#08080a] border border-[#002a20]/8 dark:border-white/[0.06] hover:border-emerald-500/30 dark:hover:border-emerald-500/30 hover:shadow-md hover:shadow-emerald-500/[0.01] rounded-[24px] p-5 relative overflow-hidden flex flex-col justify-between min-h-[148px] transition-all duration-300 animate-in fade-in"
+                                    >
+                                        <div className="absolute top-0 right-0 w-24 h-24 bg-white/[0.01] dark:bg-white/[0.01] blur-md rounded-full pointer-events-none" />
+                                        <div className="flex justify-between items-start">
+                                            <span className="text-[9px] font-bold uppercase tracking-wider text-neutral-400 dark:text-gray-500 select-none">
+                                                {item.label}
+                                            </span>
+                                            {Icon && (
+                                                <div className={`h-8 w-8 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${item.color}`}>
+                                                    <Icon size={15} />
+                                                </div>
+                                            )}
+                                        </div>
+                                        {item.customRender ? item.customRender : (
+                                            <div className="mt-auto">
+                                                <h3 className="text-3xl font-extrabold tracking-tight text-[#002a20] dark:text-white leading-none">
+                                                    {item.value}
+                                                </h3>
+                                                <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-1.5 truncate">
+                                                    {item.note}
+                                                </p>
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )
+                )}
+
+                {/* Heatmap Row */}
+                {activeTab === 'active' && (
+                    <div className="bg-white dark:bg-[#0B0B0B] border border-black/[0.06] dark:border-white/[0.08] rounded-[32px] p-6 md:p-8 shadow-sm relative overflow-hidden mb-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <div className="absolute top-0 right-0 w-80 h-80 bg-emerald-500/[0.02] blur-[100px] rounded-full pointer-events-none" />
+                        <div className="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 className="font-bold text-[#002a20] dark:text-white text-base">Activity Heatmap</h3>
+                                <p className="text-xs text-[#002a20]/50 dark:text-gray-400">Your daily consistency grid over the last 12 months</p>
+                            </div>
+                        </div>
+                        <div className="w-full mt-4">
+                            <ContributionGraph userId={user._id} refreshKey={refreshKey} isPublic={false} joinedAt={user.createdAt} onStatsLoaded={setStatsData} showStats={false} />
+                        </div>
+                    </div>
+                )}
+
+                {/* Categories Filter Bar */}
+                {!isLoading && habits.length > 0 && (
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 hide-scrollbar select-none">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#002a20]/45 dark:text-gray-500 mr-2 shrink-0">Tags:</span>
+                        {categories.map(cat => (
+                            <button
+                                key={cat}
+                                onClick={() => setSelectedCategory(cat)}
+                                className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                                    selectedCategory === cat
+                                        ? 'bg-[#002a20] border-[#002a20] text-white dark:bg-white dark:border-white dark:text-black shadow-sm'
+                                        : 'bg-transparent border-[#002a20]/10 text-[#002a20]/60 hover:bg-[#002a20]/5 dark:border-white/10 dark:text-gray-400 dark:hover:bg-white/5'
+                                }`}
+                            >
+                                {cat}
+                            </button>
+                        ))}
+                    </div>
+                )}
 
                 {/* Habits Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -292,7 +563,7 @@ const Dashboard = ({ user, onLogout }) => {
                         [...Array(6)].map((_, i) => (
                             <HabitCardSkeleton key={i} />
                         ))
-                    ) : habits.map((habit) => (
+                    ) : filteredHabits.map((habit) => (
                         <HabitCard
                             key={habit._id}
                             habit={habit}
