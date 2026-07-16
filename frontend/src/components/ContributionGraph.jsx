@@ -10,7 +10,7 @@ import {
     X,
 } from "lucide-react";
 
-const ContributionGraph = ({ userId, refreshKey, isPublic = false, joinedAt }) => {
+const ContributionGraph = ({ userId, refreshKey, isPublic = false, joinedAt, onStatsLoaded, showStats = true }) => {
     const [data, setData] = useState([]);
     const [streaks, setStreaks] = useState({ current: 0, max: 0 });
     const [selectedDate, setSelectedDate] = useState(null);
@@ -29,27 +29,66 @@ const ContributionGraph = ({ userId, refreshKey, isPublic = false, joinedAt }) =
                 const response = await fetch(
                     `${import.meta.env.VITE_API_URL}/api/v1/activity/stats/${userId}`
                 );
-                if (!response.ok) return;
+                if (response.ok) {
+                    const result = await response.json();
+                    const statsData = result.data.stats || result.data;
+                    const streaksData = result.data.streaks || { current: 0, max: 0 };
 
-                const result = await response.json();
-                const statsData = result.data.stats || result.data;
-                const streaksData = result.data.streaks || { current: 0, max: 0 };
+                    const yearlyData = generateYearlyData(statsData);
+                    let joinedDateStr = null;
+                    try {
+                        if (joinedAt) {
+                            joinedDateStr = new Date(joinedAt).toISOString().split('T')[0];
+                        }
+                    } catch (e) {
+                        console.error("Error parsing joinedAt date:", joinedAt, e);
+                    }
 
-                const yearlyData = generateYearlyData(statsData);
-                const joinedDate = joinedAt ? new Date(joinedAt) : null;
-                const filtered = joinedDate
-                    ? yearlyData.filter((day) => new Date(day.date) >= joinedDate)
-                    : yearlyData;
+                    const filtered = joinedDateStr
+                        ? yearlyData.filter((day) => day.date >= joinedDateStr)
+                        : yearlyData;
 
-                setData(filtered);
-                setStreaks(streaksData);
+                    setData(filtered);
+                    setStreaks(streaksData);
+
+                    // Compute stats immediately
+                    const total = filtered.reduce((acc, d) => acc + d.count, 0);
+                    const active = filtered.filter((d) => d.count > 0).length;
+                    const rate = filtered.length > 0 ? Math.round((active / filtered.length) * 100) : 0;
+
+                    if (onStatsLoaded) {
+                        onStatsLoaded({
+                            streaks: streaksData,
+                            totalContributions: total,
+                            activeDays: active,
+                            completionRate: rate
+                        });
+                    }
+                } else {
+                    if (onStatsLoaded) {
+                        onStatsLoaded({
+                            streaks: { current: 0, max: 0 },
+                            totalContributions: 0,
+                            activeDays: 0,
+                            completionRate: 0
+                        });
+                    }
+                }
             } catch (error) {
                 console.error("Error fetching graph:", error);
+                if (onStatsLoaded) {
+                    onStatsLoaded({
+                        streaks: { current: 0, max: 0 },
+                        totalContributions: 0,
+                        activeDays: 0,
+                        completionRate: 0
+                    });
+                }
             }
         };
 
         fetchData();
-    }, [userId, refreshKey]);
+    }, [userId, refreshKey, onStatsLoaded]);
 
     useEffect(() => {
         if (scrollRef.current) {
@@ -144,14 +183,17 @@ const ContributionGraph = ({ userId, refreshKey, isPublic = false, joinedAt }) =
     };
 
     return (
-        <div className="space-y-6">
-            <div className="mb-2">
-                <p className="text-sm text-[#002a20]/60 dark:text-gray-400">
-                    Daily habit completions over the last 12 months.
-                </p>
-            </div>
+        <div className={showStats ? "space-y-6" : ""}>
+            {showStats && (
+                <div className="mb-2">
+                    <p className="text-sm text-[#002a20]/60 dark:text-gray-400">
+                        Daily habit completions over the last 12 months.
+                    </p>
+                </div>
+            )}
 
             {/* Stats */}
+            {showStats && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-8">
 
                 {/* Hero card */}
@@ -296,16 +338,22 @@ const ContributionGraph = ({ userId, refreshKey, isPublic = false, joinedAt }) =
                     })}
                 </div>
             </div>
+            )}
 
             {/* Graph Container — position:relative so tooltip coords are local */}
             <div
                 ref={graphWrapperRef}
-                className="relative overflow-hidden rounded-[36px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#0B0B0B] p-6 md:p-8"
+                className={showStats ? "relative overflow-hidden rounded-[36px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#0B0B0B] p-6 md:p-8" : "relative"}
             >
                 <div className="absolute top-0 right-0 w-72 h-72 bg-emerald-500/[0.04] blur-[100px] rounded-full" />
 
-                <div ref={scrollRef} className="overflow-x-auto scrollbar-hide">
-                    <div className="min-w-max">
+                <div className="relative">
+                    {/* Visual fade indicators for overflow scroll */}
+                    <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-white dark:from-[#0B0B0B] to-transparent pointer-events-none z-10 opacity-30 dark:opacity-40" />
+                    <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-white dark:from-[#0B0B0B] to-transparent pointer-events-none z-10 opacity-30 dark:opacity-40" />
+
+                    <div ref={scrollRef} className="overflow-x-auto hide-scrollbar px-4">
+                        <div className="min-w-max">
                         {/* Month labels */}
                         <div className="flex text-xs text-neutral-400 mb-4 pl-8 h-4 relative font-medium">
                             {months.map((m, i) => (
@@ -354,6 +402,7 @@ const ContributionGraph = ({ userId, refreshKey, isPublic = false, joinedAt }) =
                             </div>
                         </div>
                     </div>
+                </div>
                 </div>
 
                 {/* Legend */}

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import AnimatedTimer from '../components/AnimatedDigit';
+import { motion, AnimatePresence } from 'framer-motion';
 
 const SOUNDS = {
     'Light Rain': "/sounds/light-rain.mp3",
@@ -41,6 +42,121 @@ const FocusMode = ({ theme }) => {
 
     // Audio ref
     const audioRef = useRef(null);
+    const canvasRef = useRef(null);
+
+    // Ambient Particle Visualizer Effect
+    useEffect(() => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+
+        const ctx = canvas.getContext('2d');
+        let animationId;
+        let particles = [];
+
+        const resizeCanvas = () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        };
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Particle {
+            constructor() {
+                this.reset();
+            }
+
+            reset() {
+                this.x = Math.random() * canvas.width;
+                
+                // Rain falls down, river flows side-to-side, default drifts up
+                if (selectedSound.includes('Rain')) {
+                    this.y = -10;
+                    this.speedY = 6 + Math.random() * 5;
+                    this.speedX = -0.5 - Math.random() * 1.5;
+                    this.length = 8 + Math.random() * 12;
+                    this.width = 0.8 + Math.random();
+                    this.alpha = 0.15 + Math.random() * 0.35;
+                } else if (selectedSound === 'River') {
+                    this.x = -10;
+                    this.y = Math.random() * canvas.height;
+                    this.speedY = (Math.random() - 0.5) * 0.3;
+                    this.speedX = 1 + Math.random() * 1.5;
+                    this.radius = 1 + Math.random() * 2.5;
+                    this.alpha = 0.1 + Math.random() * 0.25;
+                } else {
+                    // Default / Ambient bubbles
+                    this.y = canvas.height + 10;
+                    this.speedY = -0.4 - Math.random() * 1.2;
+                    this.speedX = (Math.random() - 0.5) * 0.4;
+                    this.radius = 1.5 + Math.random() * 5;
+                    this.alpha = 0.08 + Math.random() * 0.18;
+                }
+            }
+
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+
+                // Check boundaries
+                if (selectedSound.includes('Rain')) {
+                    if (this.y > canvas.height || this.x < -10) this.reset();
+                } else if (selectedSound === 'River') {
+                    if (this.x > canvas.width) this.reset();
+                } else {
+                    if (this.y < -10) this.reset();
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                if (selectedSound.includes('Rain')) {
+                    ctx.strokeStyle = `rgba(16, 185, 129, ${this.alpha})`;
+                    ctx.lineWidth = this.width;
+                    ctx.moveTo(this.x, this.y);
+                    ctx.lineTo(this.x + this.speedX * 0.5, this.y + this.length);
+                    ctx.stroke();
+                } else if (selectedSound === 'River') {
+                    ctx.fillStyle = `rgba(6, 182, 212, ${this.alpha})`;
+                    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = `rgba(16, 185, 129, ${this.alpha})`;
+                    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        // Initialize particles
+        const particleCount = selectedSound.includes('Rain') ? 60 : 30;
+        for (let i = 0; i < particleCount; i++) {
+            const p = new Particle();
+            p.y = Math.random() * canvas.height;
+            p.x = Math.random() * canvas.width;
+            particles.push(p);
+        }
+
+        const render = () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (isActive) {
+                particles.forEach(p => {
+                    p.update();
+                    p.draw();
+                });
+            }
+
+            animationId = requestAnimationFrame(render);
+        };
+
+        render();
+
+        return () => {
+            window.removeEventListener('resize', resizeCanvas);
+            cancelAnimationFrame(animationId);
+        };
+    }, [selectedSound, isActive]);
 
     // Initialize Audio
     useEffect(() => {
@@ -179,7 +295,8 @@ const FocusMode = ({ theme }) => {
                     userId: JSON.parse(localStorage.getItem('user'))._id,
                     habitId: selectedHabitId,
                     duration: durationMins,
-                    note: "Focus Session"
+                    note: "Focus Session",
+                    localDate: new Date().toLocaleDateString('en-CA')
                 })
             });
 
@@ -198,16 +315,17 @@ const FocusMode = ({ theme }) => {
     };
 
     return (
-        <div className="min-h-screen bg-[#fffcf4] dark:bg-[#090d16] text-[#002a20] dark:text-slate-100 flex flex-col items-center justify-center p-6 relative overflow-hidden font-sans transition-colors duration-300">
+        <div className="min-h-screen bg-[#fff8e1] dark:bg-black text-[#002a20] dark:text-slate-100 flex flex-col items-center justify-center p-6 relative overflow-hidden font-sans transition-colors duration-300">
+            <canvas ref={canvasRef} className="absolute inset-0 pointer-events-none z-0 opacity-40 dark:opacity-20" />
             
             {/* Minimal Content Wrapper Container */}
-            <div className="w-full max-w-sm flex flex-col items-center space-y-10">
+            <div className="w-full max-w-sm flex flex-col items-center space-y-10 relative z-10">
 
                 {/* Header Section */}
                 <div className="w-full flex justify-between items-center">
                     <button
                         onClick={() => navigate('/dashboard')}
-                        className="text-[#002a20]/50 dark:text-slate-400 hover:text-[#002a20] dark:hover:text-white transition-colors p-2.5 bg-white dark:bg-[#131a26] border border-[#002a20]/5 dark:border-slate-800/60 shadow-sm rounded-xl"
+                        className="text-[#002a20]/50 dark:text-slate-400 hover:text-[#002a20] dark:hover:text-white transition-colors p-2.5 bg-white dark:bg-[#0c0c0c] border border-black/[0.06] dark:border-white/[0.08] shadow-sm rounded-xl"
                         aria-label="Back to dashboard"
                     >
                         <ArrowLeft size={20} />
@@ -220,12 +338,9 @@ const FocusMode = ({ theme }) => {
                     <div className="w-[42px] h-[42px]" /> {/* Layout Balance Spacer */}
                 </div>
 
-                {/* Configurations Control Deck */}
-                <div className="w-full space-y-4">
-                    
-                    {/* Focus Target Custom Dropdown Container */}
-                    <div className="bg-white dark:bg-[#131a26] border border-[#002a20]/10 dark:border-slate-800/80 rounded-2xl p-4 relative shadow-sm transition-all duration-200">
-                        <span className="absolute -top-2 left-4 px-2 bg-[#fffcf4] dark:bg-[#090d16] text-[10px] text-[#002a20]/50 dark:text-slate-400 font-bold uppercase tracking-wider transition-colors">
+                <div className="w-full">
+                    <div className="bg-white dark:bg-[#0c0c0c] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-4 relative shadow-sm transition-all duration-200">
+                        <span className="absolute -top-2 left-4 px-2 bg-[#fff8e1] dark:bg-black text-[10px] text-[#002a20]/50 dark:text-slate-400 font-bold uppercase tracking-wider transition-colors">
                             Focus Target
                         </span>
                         
@@ -233,85 +348,100 @@ const FocusMode = ({ theme }) => {
                             <select
                                 value={selectedHabitId}
                                 onChange={(e) => setSelectedHabitId(e.target.value)}
-                                className="w-full bg-transparent text-sm text-[#002a20] dark:text-slate-200 pr-8 focus:outline-none font-semibold appearance-none cursor-pointer hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors"
+                                className="w-full bg-transparent text-sm text-[#002a20] dark:text-slate-200 pr-8 focus:outline-none font-semibold appearance-none cursor-pointer hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors disabled:cursor-not-allowed"
                                 disabled={isActive}
                             >
-                                <option value="" disabled className="bg-white dark:bg-[#131a26] text-slate-400">Select an active objective...</option>
+                                <option value="" disabled className="bg-white dark:bg-[#0c0c0c] text-slate-400">Select an active objective...</option>
                                 {habits.map(habit => (
-                                    <option key={habit._id} value={habit._id} className="bg-white dark:bg-[#131a26] text-[#002a20] dark:text-slate-200">
+                                    <option key={habit._id} value={habit._id} className="bg-white dark:bg-[#0c0c0c] text-[#002a20] dark:text-slate-200">
                                         {habit.title}
                                     </option>
                                 ))}
                             </select>
                             
-                            <div className="absolute right-0 pointer-events-none text-[#002a20]/40 dark:text-slate-500">
-                                <ChevronDown size={16} />
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Soundscape Control Card */}
-                    <div className={`flex items-center justify-between bg-white dark:bg-[#131a26] border rounded-2xl p-4 shadow-sm transition-all duration-300 ${
-                        isSoundOn 
-                            ? 'border-emerald-600/20 bg-emerald-50/10 dark:border-emerald-500/20 dark:bg-emerald-950/10' 
-                            : 'border-[#002a20]/10 dark:border-slate-800/80'
-                    }`}>
-                        <div className="flex items-center gap-4 w-full">
-                            <button
-                                onClick={() => setIsSoundOn(!isSoundOn)}
-                                className={`p-2.5 rounded-xl transition-all shrink-0 ${
-                                    isSoundOn 
-                                        ? 'bg-[#002a20] dark:bg-emerald-600 text-white shadow-sm' 
-                                        : 'bg-[#002a20]/5 dark:bg-slate-800/60 text-[#002a20]/50 dark:text-slate-400 hover:text-[#002a20] dark:hover:text-slate-200'
-                                }`}
-                                aria-label={isSoundOn ? "Mute soundscape" : "Unmute soundscape"}
-                            >
-                                {isSoundOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
-                            </button>
-
-                            <div className="flex flex-col w-full relative">
-                                <span className={`text-[9px] font-bold uppercase tracking-wider mb-0.5 transition-colors ${
-                                    isSoundOn ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#002a20]/40 dark:text-slate-500'
-                                }`}>
-                                    Ambient Atmosphere
-                                </span>
-                                
-                                <div className="relative w-full flex items-center">
-                                    <select
-                                        value={selectedSound}
-                                        onChange={(e) => setSelectedSound(e.target.value)}
-                                        className="bg-transparent text-sm font-semibold focus:outline-none cursor-pointer appearance-none w-full text-[#002a20]/80 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
-                                    >
-                                        {Object.keys(SOUNDS).map(sound => (
-                                            <option key={sound} value={sound} className="bg-white dark:bg-[#131a26]">
-                                                {sound}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <div className="absolute right-0 pointer-events-none text-[#002a20]/30 dark:text-slate-500">
-                                        <ChevronDown size={14} />
-                                    </div>
+                            {!isActive && (
+                                <div className="absolute right-0 pointer-events-none text-[#002a20]/40 dark:text-slate-500">
+                                    <ChevronDown size={16} />
                                 </div>
-                            </div>
+                            )}
                         </div>
                     </div>
                 </div>
 
-                {/* Display Area */}
-                <div className="relative group w-full flex flex-col items-center py-4">
+                {/* Configurations Control Deck for Audio settings (collapses when active) */}
+                <AnimatePresence mode="wait">
+                    {!isActive && (
+                        <motion.div 
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: "auto" }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ duration: 0.25 }}
+                            className="w-full overflow-hidden"
+                        >
+                            {/* Soundscape Control Card */}
+                            <div className={`flex items-center justify-between bg-white dark:bg-[#0c0c0c] border rounded-2xl p-4 shadow-sm transition-all duration-300 ${
+                                isSoundOn 
+                                    ? 'border-emerald-600/20 bg-emerald-50/10 dark:border-emerald-500/20 dark:bg-emerald-950/10' 
+                                    : 'border-black/[0.06] dark:border-white/[0.08]'
+                            }`}>
+                                <div className="flex items-center gap-4 w-full">
+                                    <button
+                                        onClick={() => setIsSoundOn(!isSoundOn)}
+                                        className={`p-2.5 rounded-xl transition-all shrink-0 ${
+                                            isSoundOn 
+                                                ? 'bg-[#002a20] dark:bg-emerald-600 text-white shadow-sm' 
+                                                : 'bg-[#002a20]/5 dark:bg-[#0c0c0c] text-[#002a20]/50 dark:text-slate-400 hover:text-[#002a20] dark:hover:text-slate-200'
+                                        }`}
+                                        aria-label={isSoundOn ? "Mute soundscape" : "Unmute soundscape"}
+                                    >
+                                        {isSoundOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
+                                    </button>
+
+                                    <div className="flex flex-col w-full relative">
+                                        <span className={`text-[9px] font-bold uppercase tracking-wider mb-0.5 transition-colors ${
+                                            isSoundOn ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#002a20]/40 dark:text-slate-500'
+                                        }`}>
+                                            Ambient Atmosphere
+                                        </span>
+                                        
+                                        <div className="relative w-full flex items-center">
+                                            <select
+                                                value={selectedSound}
+                                                onChange={(e) => setSelectedSound(e.target.value)}
+                                                className="bg-transparent text-sm font-semibold focus:outline-none cursor-pointer appearance-none w-full text-[#002a20]/80 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+                                            >
+                                                {Object.keys(SOUNDS).map(sound => (
+                                                    <option key={sound} value={sound} className="bg-white dark:bg-[#0c0c0c]">
+                                                        {sound}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            <div className="absolute right-0 pointer-events-none text-[#002a20]/30 dark:text-slate-500">
+                                                <ChevronDown size={14} />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+
+                {/* Display Area - Radial Countdown and Timer */}
+                <div className="relative group w-full flex flex-col items-center justify-center py-4">
                     {/* Floating Fine Adjustment Parameters */}
                     {!isActive && (
-                        <div className="absolute -left-12 top-1/2 -translate-y-1/2 flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 hidden sm:flex">
+                        <div className="absolute -left-14 top-1/2 -translate-y-1/2 flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 hidden sm:flex z-20">
                             <button 
                                 onClick={() => adjustTime(5)} 
-                                className="p-2 bg-white dark:bg-[#131a26] border border-[#002a20]/5 dark:border-slate-800 hover:bg-[#002a20]/5 dark:hover:bg-slate-700 rounded-xl text-emerald-600 dark:text-emerald-400 shadow-sm transition-colors"
+                                className="p-2 bg-white dark:bg-[#0c0c0c] border border-black/[0.06] dark:border-white/[0.08] hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl text-emerald-600 dark:text-emerald-400 shadow-sm transition-colors cursor-pointer"
                                 title="Increase 5 mins"
                             >
                                 <Plus size={16} />
                             </button>
                             <button 
                                 onClick={() => adjustTime(-5)} 
-                                className="p-2 bg-white dark:bg-[#131a26] border border-[#002a20]/5 dark:border-slate-800 hover:bg-[#002a20]/5 dark:hover:bg-slate-700 rounded-xl text-rose-600 dark:text-rose-400 shadow-sm transition-colors"
+                                className="p-2 bg-white dark:bg-[#0c0c0c] border border-black/[0.06] dark:border-white/[0.08] hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl text-rose-600 dark:text-rose-400 shadow-sm transition-colors cursor-pointer"
                                 title="Decrease 5 mins"
                             >
                                 <Minus size={16} />
@@ -319,23 +449,50 @@ const FocusMode = ({ theme }) => {
                         </div>
                     )}
 
-                    {/* Numeric Digital Stream Container */}
-                    <div className="text-[6.5rem] select-none tracking-tight font-extralight text-[#002a20] dark:text-slate-100 tabular-nums leading-none">
-                        <AnimatedTimer time={timeLeft} />
-                    </div>
-
-                    {!isActive && (
-                        <div className="text-center text-[#002a20]/50 dark:text-slate-400 text-xs font-semibold uppercase tracking-widest mt-4">
-                            {initialTime / 60} Minutes Set
+                    {/* Ambient Progress Ring Visualization */}
+                    <div className="relative w-64 h-64 flex items-center justify-center select-none">
+                        <svg className="-rotate-90 w-full h-full absolute inset-0">
+                            <circle 
+                                cx="50%" 
+                                cy="50%" 
+                                r="116" 
+                                stroke="rgba(0,42,32,0.03)" 
+                                className="dark:stroke-white/[0.03]" 
+                                strokeWidth="5" 
+                                fill="none" 
+                            />
+                            <circle 
+                                cx="50%" 
+                                cy="50%" 
+                                r="116" 
+                                stroke="#10b981" 
+                                strokeWidth="5" 
+                                fill="none" 
+                                strokeLinecap="round" 
+                                strokeDasharray={2 * Math.PI * 116} 
+                                strokeDashoffset={2 * Math.PI * 116 - (timeLeft / initialTime) * (2 * Math.PI * 116)}
+                                className="transition-all duration-1000 ease-linear"
+                                style={{ filter: "drop-shadow(0 0 6px rgba(16,185,129,0.25))" }}
+                            />
+                        </svg>
+                        <div className="flex flex-col items-center justify-center z-10">
+                            <div className="text-4xl select-none tracking-tight font-extralight text-[#002a20] dark:text-slate-100 tabular-nums leading-none">
+                                <AnimatedTimer time={timeLeft} />
+                            </div>
+                            {!isActive && (
+                                <div className="text-center text-[#002a20]/45 dark:text-slate-500 text-[10px] font-bold uppercase tracking-widest mt-3">
+                                    {initialTime / 60}m Set
+                                </div>
+                            )}
                         </div>
-                    )}
+                    </div>
                 </div>
 
                 {/* Secondary Hardware Execution Layout */}
                 <div className="flex items-center space-x-6">
                     <button
                         onClick={resetTimer}
-                        className="p-3.5 rounded-2xl bg-white dark:bg-[#131a26] border border-[#002a20]/10 dark:border-slate-800 text-[#002a20]/50 dark:text-slate-400 hover:text-[#002a20] dark:hover:text-slate-200 hover:shadow-sm transition-all"
+                        className="p-3.5 rounded-2xl bg-white dark:bg-[#0c0c0c] border border-black/[0.06] dark:border-white/[0.08] text-[#002a20]/50 dark:text-slate-400 hover:text-[#002a20] dark:hover:text-slate-200 hover:shadow-sm transition-all"
                         title="Reset countdown"
                     >
                         <RotateCcw size={20} />

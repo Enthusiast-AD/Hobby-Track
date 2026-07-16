@@ -13,7 +13,6 @@ dist-ssr
 *.local
 
 .env
-MonthlyWrapped.jsx
 
 # Editor directories and files
 .vscode/*

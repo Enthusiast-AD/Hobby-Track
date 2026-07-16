@@ -5,7 +5,7 @@ import { Habit } from '../models/habit.js';
 import { ActivityLog } from '../models/activityLog.js';
 
 const createHabit = asyncHandler(async (req, res) => {
-    const {title, description, type} = req.body;
+    const {title, description, type, category, color} = req.body;
     const userId = req.user._id;
 
     if (!title) {
@@ -16,7 +16,9 @@ const createHabit = asyncHandler(async (req, res) => {
         userId,
         title,
         description,
-        type
+        type,
+        category: category || 'General',
+        color: color || '#10b981'
     });
 
     return res.status(201).json(new ApiResponse(201,newHabit, 'Habit created successfully',));
@@ -29,6 +31,7 @@ const getHabits = asyncHandler(async (req, res) => {
     const isArchived = archived === 'true';
     
     const habits = await Habit.find({userId, isArchived}).sort({createdAt: -1});
+    const logs = await ActivityLog.find({ userId });
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -55,10 +58,13 @@ const getHabits = asyncHandler(async (req, res) => {
             }
         }
 
+        const completionsCount = logs.filter(log => log.habitId.toString() === habit._id.toString()).length;
+
         return {
             ...habit.toObject(),
             completedToday: isCompleted,
-            currentStreak: displayStreak
+            currentStreak: displayStreak,
+            completionsCount
         };
     });
 

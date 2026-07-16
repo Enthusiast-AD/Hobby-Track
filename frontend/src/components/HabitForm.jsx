@@ -45,9 +45,13 @@ const FREQ_OPTIONS = [
   },
 ];
 
+const COLOR_PRESETS = ['#10b981', '#3b82f6', '#8b5cf6', '#f97316', '#ef4444', '#ec4899'];
+
 const HabitForm = ({ onHabitCreated }) => {
   const [title, setTitle] = useState('');
   const [type, setType] = useState('daily');
+  const [category, setCategory] = useState('');
+  const [color, setColor] = useState('#10b981');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -101,6 +105,8 @@ const HabitForm = ({ onHabitCreated }) => {
             title: title.trim(),
             type,
             description: config.description,
+            category: category.trim() || 'General',
+            color
           }),
         }
       );
@@ -266,6 +272,49 @@ const HabitForm = ({ onHabitCreated }) => {
               </button>
             );
           })}
+        </div>
+      </div>
+
+      {/* Category & Color Accents */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Category Input */}
+        <div className="space-y-2">
+          <label htmlFor="habit-category" className="text-xs font-bold uppercase tracking-wider text-[#002a20]/60 dark:text-gray-400">
+            Category
+          </label>
+          <input
+            id="habit-category"
+            type="text"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            placeholder="e.g. Fitness, Work, Mind"
+            className="w-full rounded-xl border border-[#002a20]/20 dark:border-white/20 bg-white dark:bg-white/5 px-4 py-3 text-sm text-[#002a20] dark:text-white placeholder-[#002a20]/40 dark:placeholder-gray-600 focus:outline-none focus:border-[#002a20] dark:focus:border-white focus:ring-2 focus:ring-[#002a20]/10 dark:focus:ring-white/10 transition-all font-medium"
+          />
+        </div>
+
+        {/* Color Palette Selector */}
+        <div className="space-y-2">
+          <label className="text-xs font-bold uppercase tracking-wider text-[#002a20]/60 dark:text-gray-400">
+            Color Accent
+          </label>
+          <div className="flex items-center gap-3 h-11">
+            {COLOR_PRESETS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setColor(c)}
+                style={{ backgroundColor: c }}
+                className={`w-6 h-6 rounded-full cursor-pointer transition-all relative ${
+                  color === c 
+                    ? 'scale-125 ring-2 ring-offset-2 ring-[#002a20] dark:ring-offset-black dark:ring-white shadow-sm' 
+                    : 'hover:scale-110'
+                }`}
+                title={c}
+              >
+                {color === c && <Check size={11} className="text-white absolute inset-0 m-auto font-bold" />}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
