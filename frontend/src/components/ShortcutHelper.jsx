@@ -50,7 +50,7 @@ export default function ShortcutHelper() {
     ];
 
     return (
-        <div className="fixed bottom-6 right-6 z-40" ref={popoverRef}>
+        <div className="hidden md:block fixed bottom-6 right-6 z-40" ref={popoverRef}>
             <AnimatePresence>
                 {isOpen && (
                     <motion.div

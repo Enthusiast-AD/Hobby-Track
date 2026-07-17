@@ -162,7 +162,7 @@ const Onboarding = ({ onComplete }) => {
                                                 key={preset.id}
                                                 type="button"
                                                 onClick={() => togglePreset(preset.id)}
-                                                className={`flex items-center justify-between p-4 rounded-xl border text-left transition-all duration-200 ${
+                                                className={`w-full flex items-center justify-between p-4 rounded-xl border text-left transition-all duration-200 ${
                                                     isSelected 
                                                         ? 'bg-neutral-900 border-green-500/50 shadow-md shadow-green-500/5' 
                                                         : 'bg-neutral-950 border-neutral-900 hover:border-neutral-800'

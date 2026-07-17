@@ -154,7 +154,7 @@ const Profile = ({ user }) => {
                         </div>
 
                         {/* Right actions */}
-                        <div className="flex flex-wrap items-center gap-3">
+                        <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 w-full lg:w-auto">
                             <Link
                                 to="/wrapped"
                                 className="px-5 h-11 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white flex items-center gap-2 text-sm font-semibold hover:scale-[1.02] active:scale-[0.98] transition-all shadow-md shadow-purple-900/10 cursor-pointer"
@@ -234,7 +234,7 @@ const Profile = ({ user }) => {
                                         }
                                     }
                                 }}
-                                className="h-12 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium transition-all shadow-lg shadow-emerald-500/20 flex items-center gap-2"
+                                className="h-11 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium transition-all shadow-lg shadow-emerald-500/20 flex items-center gap-2 cursor-pointer"
                             >
                                 <Share2 size={16} />
                                 Share Profile

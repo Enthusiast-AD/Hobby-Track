@@ -290,9 +290,10 @@ const Dashboard = ({ user, onLogout }) => {
                         Commit
                     </h1>
 
-                    <Link to="/focus" className="ml-8 text-sm font-medium text-[#002a20]/60 dark:text-gray-400 hover:text-[#002a20] dark:hover:text-white transition flex items-center gap-2">
+                    <Link to="/focus" className="ml-4 sm:ml-8 text-sm font-medium text-[#002a20]/60 dark:text-gray-400 hover:text-[#002a20] dark:hover:text-white transition flex items-center gap-2">
                          <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
-                         Focus Mode
+                         <span className="hidden sm:inline">Focus Mode</span>
+                         <span className="inline sm:hidden">Focus</span>
                     </Link>
                     
                     <div className="flex-1"></div>
@@ -395,9 +396,9 @@ const Dashboard = ({ user, onLogout }) => {
                 {/* Stats Bento Grid Row */}
                 {activeTab === 'active' && (
                     !statsData ? (
-                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 mb-6">
                             {[...Array(6)].map((_, i) => (
-                                <div key={i} className="animate-pulse bg-[#fffcf7] dark:bg-[#08080a] border border-[#002a20]/5 dark:border-white/[0.04] rounded-[24px] p-5 min-h-[148px] flex flex-col justify-between">
+                                <div key={i} className="animate-pulse bg-[#fffcf7] dark:bg-[#08080a] border border-[#002a20]/5 dark:border-white/[0.04] rounded-[24px] p-4 sm:p-5 min-h-[148px] flex flex-col justify-between">
                                     <div className="flex justify-between items-start">
                                         <div className="h-3 bg-neutral-250/20 dark:bg-white/5 rounded-full w-2/3" />
                                         <div className="h-8 w-8 bg-neutral-250/20 dark:bg-white/5 rounded-xl" />
@@ -408,7 +409,7 @@ const Dashboard = ({ user, onLogout }) => {
                             ))}
                         </div>
                     ) : (
-                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 mb-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
                             {[
                                 {
                                     label: "Today's Progress",
@@ -491,7 +492,7 @@ const Dashboard = ({ user, onLogout }) => {
                                 return (
                                     <div
                                         key={item.label}
-                                        className="bg-[#fffcf7] dark:bg-[#08080a] border border-[#002a20]/8 dark:border-white/[0.06] hover:border-emerald-500/30 dark:hover:border-emerald-500/30 hover:shadow-md hover:shadow-emerald-500/[0.01] rounded-[24px] p-5 relative overflow-hidden flex flex-col justify-between min-h-[148px] transition-all duration-300 animate-in fade-in"
+                                        className="bg-[#fffcf7] dark:bg-[#08080a] border border-[#002a20]/8 dark:border-white/[0.06] hover:border-emerald-500/30 dark:hover:border-emerald-500/30 hover:shadow-md hover:shadow-emerald-500/[0.01] rounded-[24px] p-4 sm:p-5 relative overflow-hidden flex flex-col justify-between min-h-[148px] transition-all duration-300 animate-in fade-in"
                                     >
                                         <div className="absolute top-0 right-0 w-24 h-24 bg-white/[0.01] dark:bg-white/[0.01] blur-md rounded-full pointer-events-none" />
                                         <div className="flex justify-between items-start">
