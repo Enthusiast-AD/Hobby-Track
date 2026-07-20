@@ -10,7 +10,13 @@ import {
     Plus,
     Minus,
     Music,
-    ChevronDown
+    ChevronDown,
+    Clock,
+    Flame,
+    History,
+    BarChart2,
+    CheckCircle2,
+    Sparkles
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import AnimatedTimer from '../components/AnimatedDigit';
@@ -31,6 +37,13 @@ const FocusMode = ({ theme }) => {
     const [initialTime, setInitialTime] = useState(25 * 60); // Default 25m
     const [timeLeft, setTimeLeft] = useState(25 * 60);
     const [isActive, setIsActive] = useState(false);
+    const [targetEndTime, setTargetEndTime] = useState(null);
+
+    // Refs for synch access inside event listeners
+    const targetEndTimeRef = useRef(null);
+    const isActiveRef = useRef(false);
+    const initialTimeRef = useRef(25 * 60);
+    const selectedHabitIdRef = useRef('');
 
     // Habit State
     const [habits, setHabits] = useState([]);
@@ -40,9 +53,32 @@ const FocusMode = ({ theme }) => {
     const [isSoundOn, setIsSoundOn] = useState(false);
     const [selectedSound, setSelectedSound] = useState('Light Rain');
 
-    // Audio ref
+    // Focus Statistics State
+    const [focusStats, setFocusStats] = useState(null);
+    const [statsTab, setStatsTab] = useState('breakdown'); // 'breakdown' | 'history'
+
+    // Audio & Canvas ref
     const audioRef = useRef(null);
     const canvasRef = useRef(null);
+
+    const updateTargetEndTime = (timeMs) => {
+        setTargetEndTime(timeMs);
+        targetEndTimeRef.current = timeMs;
+    };
+
+    const updateIsActive = (active) => {
+        setIsActive(active);
+        isActiveRef.current = active;
+    };
+
+    // Update refs whenever state changes
+    useEffect(() => {
+        initialTimeRef.current = initialTime;
+    }, [initialTime]);
+
+    useEffect(() => {
+        selectedHabitIdRef.current = selectedHabitId;
+    }, [selectedHabitId]);
 
     // Ambient Particle Visualizer Effect
     useEffect(() => {
@@ -69,7 +105,6 @@ const FocusMode = ({ theme }) => {
             reset() {
                 this.x = Math.random() * canvas.width;
                 
-                // Rain falls down, river flows side-to-side, default drifts up
                 if (selectedSound.includes('Rain')) {
                     this.y = -10;
                     this.speedY = 6 + Math.random() * 5;
@@ -85,7 +120,6 @@ const FocusMode = ({ theme }) => {
                     this.radius = 1 + Math.random() * 2.5;
                     this.alpha = 0.1 + Math.random() * 0.25;
                 } else {
-                    // Default / Ambient bubbles
                     this.y = canvas.height + 10;
                     this.speedY = -0.4 - Math.random() * 1.2;
                     this.speedX = (Math.random() - 0.5) * 0.4;
@@ -98,7 +132,6 @@ const FocusMode = ({ theme }) => {
                 this.x += this.speedX;
                 this.y += this.speedY;
 
-                // Check boundaries
                 if (selectedSound.includes('Rain')) {
                     if (this.y > canvas.height || this.x < -10) this.reset();
                 } else if (selectedSound === 'River') {
@@ -128,7 +161,6 @@ const FocusMode = ({ theme }) => {
             }
         }
 
-        // Initialize particles
         const particleCount = selectedSound.includes('Rain') ? 60 : 30;
         for (let i = 0; i < particleCount; i++) {
             const p = new Particle();
@@ -182,19 +214,6 @@ const FocusMode = ({ theme }) => {
         }
     }, [selectedSound]);
 
-    // Timer Logic
-    useEffect(() => {
-        let interval = null;
-        if (isActive && timeLeft > 0) {
-            interval = setInterval(() => {
-                setTimeLeft((prev) => prev - 1);
-            }, 1000);
-        } else if (timeLeft === 0 && isActive) {
-            finishSession();
-        }
-        return () => clearInterval(interval);
-    }, [isActive, timeLeft]);
-
     // Audio Play/Pause Logic
     useEffect(() => {
         if (!audioRef.current) return;
@@ -211,10 +230,58 @@ const FocusMode = ({ theme }) => {
         }
     }, [isSoundOn, isActive, timeLeft]);
 
-    // Fetch Habits & Handle Pre-selection
+    // Fetch Focus Statistics & Habits on Mount
     useEffect(() => {
         fetchHabits();
+        fetchFocusStats();
+        restoreSavedFocusSession();
     }, []);
+
+    const fetchFocusStats = async () => {
+        const token = localStorage.getItem('token');
+        if (!token) return;
+        try {
+            const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/activity/focus-stats`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            if (response.ok) {
+                const result = await response.json();
+                setFocusStats(result.data);
+            }
+        } catch (error) {
+            console.error("Error fetching focus stats", error);
+        }
+    };
+
+    const restoreSavedFocusSession = () => {
+        const savedStateStr = localStorage.getItem('hobbytrack_focus_state');
+        if (savedStateStr) {
+            try {
+                const saved = JSON.parse(savedStateStr);
+                if (saved.isActive && saved.targetEndTime) {
+                    const now = Date.now();
+                    const remaining = Math.max(0, Math.ceil((saved.targetEndTime - now) / 1000));
+                    if (saved.initialTime) setInitialTime(saved.initialTime);
+                    if (saved.selectedHabitId) setSelectedHabitId(saved.selectedHabitId);
+
+                    if (remaining > 0) {
+                        setTimeLeft(remaining);
+                        updateTargetEndTime(saved.targetEndTime);
+                        updateIsActive(true);
+                    } else {
+                        // Expired while tab was closed
+                        setTimeLeft(0);
+                        updateIsActive(false);
+                        updateTargetEndTime(null);
+                        localStorage.removeItem('hobbytrack_focus_state');
+                        finishSession(saved.initialTime, saved.selectedHabitId);
+                    }
+                }
+            } catch (err) {
+                console.error("Error restoring focus state", err);
+            }
+        }
+    };
 
     const fetchHabits = async () => {
         const token = localStorage.getItem('token');
@@ -237,7 +304,7 @@ const FocusMode = ({ theme }) => {
 
                 if (location.state?.habitId) {
                     setSelectedHabitId(location.state.habitId);
-                } else if (activeHabits.length > 0) {
+                } else if (activeHabits.length > 0 && !selectedHabitIdRef.current) {
                     setSelectedHabitId(activeHabits[0]._id);
                 }
             }
@@ -246,15 +313,57 @@ const FocusMode = ({ theme }) => {
         }
     };
 
-    const finishSession = async () => {
-        setIsActive(false);
+    // Robust Date.now() based Timer Engine & Visibility Change Handler
+    useEffect(() => {
+        let intervalId = null;
+
+        const checkTime = () => {
+            if (!isActiveRef.current || !targetEndTimeRef.current) return;
+            const now = Date.now();
+            const remaining = Math.max(0, Math.ceil((targetEndTimeRef.current - now) / 1000));
+            setTimeLeft(remaining);
+
+            if (remaining <= 0) {
+                updateIsActive(false);
+                updateTargetEndTime(null);
+                localStorage.removeItem('hobbytrack_focus_state');
+                finishSession();
+            }
+        };
+
+        if (isActive && targetEndTime) {
+            checkTime();
+            intervalId = setInterval(checkTime, 250);
+        }
+
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === 'visible' && isActiveRef.current) {
+                checkTime();
+            }
+        };
+
+        window.addEventListener('visibilitychange', handleVisibilityChange);
+        window.addEventListener('focus', handleVisibilityChange);
+
+        return () => {
+            if (intervalId) clearInterval(intervalId);
+            window.removeEventListener('visibilitychange', handleVisibilityChange);
+            window.removeEventListener('focus', handleVisibilityChange);
+        };
+    }, [isActive, targetEndTime]);
+
+    const finishSession = async (overrideInitialTime, overrideHabitId) => {
+        updateIsActive(false);
+        updateTargetEndTime(null);
+        localStorage.removeItem('hobbytrack_focus_state');
+
         if (audioRef.current) audioRef.current.pause();
 
         const ding = new Audio("https://actions.google.com/sounds/v1/alarms/beep_short.ogg");
         ding.volume = 0.5;
         ding.play().catch(e => { });
 
-        await handleLogSession();
+        await handleLogSession(overrideInitialTime, overrideHabitId);
     };
 
     const toggleTimer = () => {
@@ -262,15 +371,46 @@ const FocusMode = ({ theme }) => {
             toast.error("Please select a habit first");
             return;
         }
-        if (timeLeft === 0) {
-            setTimeLeft(initialTime);
+
+        if (isActive) {
+            // Pause Timer
+            if (targetEndTimeRef.current) {
+                const remaining = Math.max(0, Math.ceil((targetEndTimeRef.current - Date.now()) / 1000));
+                setTimeLeft(remaining);
+            }
+            updateIsActive(false);
+            updateTargetEndTime(null);
+            localStorage.removeItem('hobbytrack_focus_state');
+        } else {
+            // Start / Resume Timer
+            const currentRemaining = timeLeft === 0 ? initialTime : timeLeft;
+            if (timeLeft === 0) setTimeLeft(initialTime);
+
+            const newTargetEnd = Date.now() + currentRemaining * 1000;
+            updateTargetEndTime(newTargetEnd);
+            updateIsActive(true);
+
+            localStorage.setItem('hobbytrack_focus_state', JSON.stringify({
+                targetEndTime: newTargetEnd,
+                initialTime,
+                selectedHabitId,
+                isActive: true
+            }));
         }
-        setIsActive(!isActive);
     };
 
     const resetTimer = () => {
-        setIsActive(false);
+        updateIsActive(false);
+        updateTargetEndTime(null);
         setTimeLeft(initialTime);
+        localStorage.removeItem('hobbytrack_focus_state');
+    };
+
+    const selectPresetMinutes = (mins) => {
+        if (isActive) return;
+        const newTime = mins * 60;
+        setInitialTime(newTime);
+        setTimeLeft(newTime);
     };
 
     const adjustTime = (minutes) => {
@@ -280,10 +420,41 @@ const FocusMode = ({ theme }) => {
         setTimeLeft(newTime);
     };
 
-    const handleLogSession = async () => {
+    // Keyboard Shortcuts Handler (Space: Toggle, R: Reset, M: Toggle Sound)
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) return;
+
+            if (e.code === 'Space') {
+                e.preventDefault();
+                toggleTimer();
+            } else if (e.key === 'r' || e.key === 'R') {
+                e.preventDefault();
+                resetTimer();
+            } else if (e.key === 'm' || e.key === 'M') {
+                e.preventDefault();
+                setIsSoundOn(prev => !prev);
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [selectedHabitId, isActive, timeLeft, initialTime]);
+
+    const handleLogSession = async (overrideInitialTime, overrideHabitId) => {
         const token = localStorage.getItem('token');
+        const userStr = localStorage.getItem('user');
+        if (!token || !userStr) return;
+
         try {
-            const durationMins = Math.round(initialTime / 60);
+            const habitToLog = overrideHabitId || selectedHabitId;
+            const totalSecs = overrideInitialTime || initialTime;
+            const durationMins = Math.max(1, Math.round(totalSecs / 60));
+
+            // User Local Timezone Info
+            const localDate = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD in local time
+            const localTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const timeZoneStr = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
             const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/activity/log`, {
                 method: 'POST',
@@ -292,18 +463,18 @@ const FocusMode = ({ theme }) => {
                     'Authorization': `Bearer ${token}`
                 },
                 body: JSON.stringify({
-                    userId: JSON.parse(localStorage.getItem('user'))._id,
-                    habitId: selectedHabitId,
+                    userId: JSON.parse(userStr)._id,
+                    habitId: habitToLog,
                     duration: durationMins,
-                    note: "Focus Session",
-                    localDate: new Date().toLocaleDateString('en-CA')
+                    note: `Focus Session (${localTimeStr} ${timeZoneStr})`,
+                    localDate
                 })
             });
 
             if (response.ok) {
                 toast.success(`Logged ${durationMins}m focus session! 🔥`);
                 if (audioRef.current) audioRef.current.pause();
-                navigate('/dashboard');
+                await fetchFocusStats();
             } else {
                 const err = await response.json();
                 toast.error(err.message || "Failed to log session");
@@ -314,12 +485,28 @@ const FocusMode = ({ theme }) => {
         }
     };
 
+    // Calculate selected habit stats
+    const selectedHabitStats = focusStats?.habitStats?.find(h => h.habitId === selectedHabitId);
+    const selectedHabitObj = habits.find(h => h._id === selectedHabitId);
+
+    // Format local date time helper
+    const formatLocalDateTime = (dateString) => {
+        if (!dateString) return '';
+        const d = new Date(dateString);
+        return d.toLocaleString([], {
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    };
+
     return (
-        <div className="min-h-screen bg-[#fff8e1] dark:bg-black text-[#002a20] dark:text-slate-100 flex flex-col items-center justify-center p-6 relative overflow-hidden font-sans transition-colors duration-300">
+        <div className="min-h-screen bg-[#fff8e1] dark:bg-black text-[#002a20] dark:text-slate-100 flex flex-col items-center justify-start p-4 sm:p-6 relative overflow-x-hidden font-sans transition-colors duration-300">
             <canvas ref={canvasRef} className="absolute inset-0 pointer-events-none z-0 opacity-40 dark:opacity-20" />
             
             {/* Minimal Content Wrapper Container */}
-            <div className="w-full max-w-sm flex flex-col items-center space-y-10 relative z-10">
+            <div className="w-full max-w-sm sm:max-w-md md:max-w-lg flex flex-col items-center space-y-8 relative z-10 my-auto">
 
                 {/* Header Section */}
                 <div className="w-full flex justify-between items-center">
@@ -331,13 +518,22 @@ const FocusMode = ({ theme }) => {
                         <ArrowLeft size={20} />
                     </button>
 
-                    <h1 className="text-xs font-bold tracking-[0.2em] text-[#002a20]/40 dark:text-slate-500 uppercase">
-                        Focus Session
-                    </h1>
+                    <div className="flex flex-col items-center">
+                        <h1 className="text-xs font-bold tracking-[0.2em] text-[#002a20]/40 dark:text-slate-500 uppercase">
+                            Focus Session
+                        </h1>
+                        {selectedHabitStats && (
+                            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5 flex items-center gap-1">
+                                <Flame size={12} className="inline fill-current" />
+                                {selectedHabitStats.totalHours}h ({selectedHabitStats.totalMinutes}m) logged
+                            </span>
+                        )}
+                    </div>
 
-                    <div className="w-[42px] h-[42px]" /> {/* Layout Balance Spacer */}
+                    <div className="w-[42px] h-[42px]" />
                 </div>
 
+                {/* Target Habit Selector */}
                 <div className="w-full">
                     <div className="bg-white dark:bg-[#0c0c0c] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-4 relative shadow-sm transition-all duration-200">
                         <span className="absolute -top-2 left-4 px-2 bg-[#fff8e1] dark:bg-black text-[10px] text-[#002a20]/50 dark:text-slate-400 font-bold uppercase tracking-wider transition-colors">
@@ -427,11 +623,38 @@ const FocusMode = ({ theme }) => {
                     )}
                 </AnimatePresence>
 
+                {/* Quick Duration Preset Selector */}
+                {!isActive && (
+                    <motion.div 
+                        initial={{ opacity: 0, y: -5 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0 }}
+                        className="w-full flex items-center justify-center gap-2"
+                    >
+                        {[15, 25, 45, 60].map(mins => {
+                            const isSelected = Math.round(initialTime / 60) === mins;
+                            return (
+                                <button
+                                    key={mins}
+                                    onClick={() => selectPresetMinutes(mins)}
+                                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer ${
+                                        isSelected
+                                            ? 'bg-[#002a20] dark:bg-emerald-600 text-white shadow-sm scale-105'
+                                            : 'bg-white dark:bg-[#0c0c0c] border border-black/[0.06] dark:border-white/[0.08] text-[#002a20]/70 dark:text-slate-300 hover:border-emerald-500/40 hover:text-emerald-600 dark:hover:text-emerald-400'
+                                    }`}
+                                >
+                                    {mins}m
+                                </button>
+                            );
+                        })}
+                    </motion.div>
+                )}
+
                 {/* Display Area - Radial Countdown and Timer */}
-                <div className="relative group w-full flex flex-col items-center justify-center py-4">
+                <div className="relative group w-full flex flex-col items-center justify-center py-2">
                     {/* Floating Fine Adjustment Parameters */}
                     {!isActive && (
-                        <div className="absolute -left-14 top-1/2 -translate-y-1/2 flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 hidden sm:flex z-20">
+                        <div className="absolute -left-12 sm:-left-14 top-1/2 -translate-y-1/2 flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 hidden sm:flex z-20">
                             <button 
                                 onClick={() => adjustTime(5)} 
                                 className="p-2 bg-white dark:bg-[#0c0c0c] border border-black/[0.06] dark:border-white/[0.08] hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl text-emerald-600 dark:text-emerald-400 shadow-sm transition-colors cursor-pointer"
@@ -471,7 +694,7 @@ const FocusMode = ({ theme }) => {
                                 strokeLinecap="round" 
                                 strokeDasharray={2 * Math.PI * 116} 
                                 strokeDashoffset={2 * Math.PI * 116 - (timeLeft / initialTime) * (2 * Math.PI * 116)}
-                                className="transition-all duration-1000 ease-linear"
+                                className="transition-all duration-300 ease-linear"
                                 style={{ filter: "drop-shadow(0 0 6px rgba(16,185,129,0.25))" }}
                             />
                         </svg>
@@ -488,7 +711,7 @@ const FocusMode = ({ theme }) => {
                     </div>
                 </div>
 
-                {/* Secondary Hardware Execution Layout */}
+                {/* Primary Hardware Execution Controls */}
                 <div className="flex items-center space-x-6">
                     <button
                         onClick={resetTimer}
@@ -511,12 +734,12 @@ const FocusMode = ({ theme }) => {
                     </button>
                 </div>
 
-                {/* Subtext Operational Status Banner */}
+                {/* Status Banner */}
                 <div className="h-4 flex items-center justify-center">
                     <p className="text-[#002a20]/40 dark:text-slate-500 text-xs tracking-wider text-center">
                         {isActive
                             ? <span className="animate-pulse text-emerald-700 dark:text-emerald-400 font-semibold">Active focus state online...</span>
-                            : "System ready to engage."}
+                            : <span className="text-[11px] font-medium text-[#002a20]/50 dark:text-slate-500">Press <kbd className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 font-mono font-semibold text-[10px]">Space</kbd> Start/Pause • <kbd className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 font-mono font-semibold text-[10px]">R</kbd> Reset • <kbd className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 font-mono font-semibold text-[10px]">M</kbd> Mute</span>}
                     </p>
                 </div>
 

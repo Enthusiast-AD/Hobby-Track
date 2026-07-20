@@ -5,6 +5,7 @@ import {
     Check,
     CheckCircle2,
     Circle,
+    Clock,
     Flame,
     Play,
     RotateCcw,
@@ -157,6 +158,12 @@ const HabitCard = ({
                         >
                             {habit.category || 'General'}
                         </span>
+                        {habit.totalFocusMinutes > 0 && (
+                            <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 flex items-center gap-1 shadow-2xs">
+                                <Clock size={10} className="inline text-emerald-600 dark:text-emerald-400" />
+                                {habit.focusHours >= 1 ? `${habit.focusHours}h invested` : `${habit.totalFocusMinutes}m focus`}
+                            </span>
+                        )}
                     </div>
 
                     <h3 className="break-words text-xl font-bold leading-tight text-[#002a20] dark:text-white">

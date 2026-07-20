@@ -186,7 +186,7 @@ export default function ShareWrapped() {
   useEffect(() => {
     if (loading || !stats || paused) return;
     timer.current = setTimeout(() => {
-      if (slide < slides.length - 1) setSlide(s => s + 1);
+      if (slide < (stats ? 7 : 0) - 1) setSlide(s => s + 1);
     }, SLIDE_TIME);
 
     return () => clearTimeout(timer.current);

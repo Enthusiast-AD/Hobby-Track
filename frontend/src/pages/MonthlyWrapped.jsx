@@ -8,7 +8,8 @@ import {
   Target,
   Sparkles,
   Share2,
-  ArrowRight
+  ArrowRight,
+  Clock
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import confetti from "canvas-confetti";
@@ -155,7 +156,7 @@ export default function MonthlyWrapped({ user }) {
       try {
         const today = new Date();
         let targetYear = today.getFullYear();
-        let targetMonth = today.getMonth(); // 0-indexed, e.g. July (6) -> June (5)
+        let targetMonth = today.getMonth(); // 0-indexed
 
         if (targetMonth === 0) {
           targetMonth = 12;
@@ -167,7 +168,6 @@ export default function MonthlyWrapped({ user }) {
         });
         let result = await response.json();
 
-        // Fallback to current month if no data in previous month
         if (!response.ok || !result.data || !result.data.hasData) {
           const currentYear = today.getFullYear();
           const currentMonth = today.getMonth() + 1; // 1-indexed
@@ -200,70 +200,7 @@ export default function MonthlyWrapped({ user }) {
     fetchWrappedData();
   }, [navigate]);
 
-  useEffect(() => {
-    if (loading || !stats || paused) return;
-    timer.current = setTimeout(() => {
-      if (slide < slides.length - 1) setSlide(s => s + 1);
-    }, SLIDE_TIME);
-    return () => clearTimeout(timer.current);
-  }, [slide, paused, loading, stats]);
-
-  useEffect(() => {
-    if (loading || !stats) return;
-    if (slide === 2 || slide === 5) {
-      confetti({
-        particleCount: 80,
-        spread: 60,
-        origin: { y: 0.65 },
-        colors: isDark ? ["#10b981", "#8b5cf6", "#fbbf24"] : ["#059669", "#7c3aed", "#d97706"]
-      });
-    }
-  }, [slide, loading, stats, isDark]);
-
-  // Arrow key navigation (declared at top-level to satisfy Rules of Hooks)
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === "ArrowRight") {
-        setSlide(s => Math.min(s + 1, 6)); // We have 7 slides total (0 to 6)
-      } else if (e.key === "ArrowLeft") {
-        setSlide(s => Math.max(s - 1, 0));
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
-
-  if (loading) {
-    return (
-      <div className={`fixed inset-0 flex flex-col items-center justify-center space-y-4 select-none ${isDark ? 'bg-black text-white' : 'bg-[#fff8e1] text-[#002a20]'}`}>
-        <div className={`w-10 h-10 border-2 rounded-full animate-spin ${isDark ? 'border-emerald-500/20 border-t-emerald-500' : 'border-[#002a20]/15 border-t-[#002a20]'}`} />
-        <p className={`text-xs font-bold tracking-[0.2em] uppercase animate-pulse ${isDark ? 'text-gray-500' : 'text-[#002a20]/50'}`}>Assembling Wrapped Story...</p>
-      </div>
-    );
-  }
-
-  if (errorState || !stats) {
-    return (
-      <div className={`fixed inset-0 flex flex-col items-center justify-center p-6 text-center space-y-6 select-none ${isDark ? 'bg-black text-white' : 'bg-[#fff8e1] text-[#002a20]'}`}>
-        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-md border ${
-          isDark 
-            ? 'bg-neutral-900 border-neutral-800 text-emerald-400' 
-            : 'bg-white border-[#002a20]/10 text-emerald-600 shadow-sm'
-        }`}>
-            <Sparkles size={28} className="animate-pulse" />
-        </div>
-        <div className="space-y-2">
-            <h2 className="text-3xl font-extrabold tracking-tight">Consistency Story</h2>
-            <p className={`text-sm max-w-xs mx-auto leading-relaxed ${isDark ? 'text-gray-500' : 'text-[#002a20]/60'}`}>{errorState || "Log check-ins on the dashboard first to unlock your wrapped stats!"}</p>
-        </div>
-        <button onClick={() => navigate('/dashboard')} className="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-full font-bold shadow-lg transition-all active:scale-95 cursor-pointer">
-          Go to Dashboard
-        </button>
-      </div>
-    );
-  }
-
-  const slides = [
+  const slides = stats ? [
     /* Intro */
     {
       accent: isDark ? "from-emerald-500/25" : "from-emerald-500/20",
@@ -367,6 +304,59 @@ export default function MonthlyWrapped({ user }) {
               </div>
               <div className={`text-[10px] font-bold uppercase mt-1 ${isDark ? 'text-gray-500' : 'text-[#002a20]/50'}`}>Day Streak</div>
             </div>
+          </div>
+        </>
+      )
+    },
+
+    /* Top Focus Habits */
+    {
+      accent: isDark ? "from-emerald-500/20" : "from-emerald-500/15",
+      content: (
+        <>
+          <div className={`w-14 h-14 border rounded-2xl flex items-center justify-center mb-5 shadow-sm ${
+            isDark 
+              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' 
+              : 'bg-emerald-500/5 border-emerald-500/15 text-emerald-600'
+          }`}>
+             <Clock size={28} />
+          </div>
+          <h3 className={`text-[10px] font-bold tracking-[0.2em] uppercase ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
+            Deep Focus Mode
+          </h3>
+          <h1 className={`text-3xl font-extrabold tracking-tight mt-1 leading-tight ${isDark ? 'text-white' : 'text-[#002a20]'}`}>
+            {stats.totalFocusHours ? `${stats.totalFocusHours} Hours` : '0 Hours'}
+          </h1>
+          <p className={`text-xs mt-1 mb-4 ${isDark ? 'text-gray-400' : 'text-[#002a20]/60'}`}>
+            Total focus mode time logged this month
+          </p>
+
+          <div className="space-y-2.5 w-full">
+            {stats.topFocusHabits && stats.topFocusHabits.length > 0 ? (
+              stats.topFocusHabits.map((h, idx) => (
+                <div key={h.habitId || idx} className={`p-3.5 rounded-2xl border flex items-center justify-between backdrop-blur-sm ${
+                  isDark ? 'bg-neutral-900/50 border-white/5' : 'bg-white/80 border-[#002a20]/10 shadow-sm'
+                }`}>
+                  <div className="flex items-center gap-3 truncate">
+                    <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                      idx === 0 ? 'bg-amber-400 text-black' : idx === 1 ? 'bg-slate-300 text-black' : 'bg-amber-700 text-white'
+                    }`}>
+                      #{idx + 1}
+                    </span>
+                    <span className={`text-sm font-bold truncate ${isDark ? 'text-white' : 'text-[#002a20]'}`}>
+                      {h.title}
+                    </span>
+                  </div>
+                  <span className="text-xs font-extrabold text-emerald-500 shrink-0 ml-2">
+                    {h.totalHours}h ({h.totalMinutes}m)
+                  </span>
+                </div>
+              ))
+            ) : (
+              <div className={`p-4 rounded-2xl border text-xs ${isDark ? 'bg-neutral-900/40 border-white/5 text-gray-500' : 'bg-white/70 border-[#002a20]/10 text-[#002a20]/60'}`}>
+                No focus mode sessions recorded this month yet!
+              </div>
+            )}
           </div>
         </>
       )
@@ -487,12 +477,74 @@ export default function MonthlyWrapped({ user }) {
         </>
       )
     }
-  ];
+  ] : [];
 
+  useEffect(() => {
+    if (loading || !stats || paused || slides.length === 0) return;
+    timer.current = setTimeout(() => {
+      if (slide < slides.length - 1) setSlide(s => s + 1);
+    }, SLIDE_TIME);
+    return () => clearTimeout(timer.current);
+  }, [slide, paused, loading, stats, slides.length]);
+
+  useEffect(() => {
+    if (loading || !stats) return;
+    if (slide === 2 || slide === 5) {
+      confetti({
+        particleCount: 80,
+        spread: 60,
+        origin: { y: 0.65 },
+        colors: isDark ? ["#10b981", "#8b5cf6", "#fbbf24"] : ["#059669", "#7c3aed", "#d97706"]
+      });
+    }
+  }, [slide, loading, stats, isDark]);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (slides.length === 0) return;
+      if (e.key === "ArrowRight") {
+        setSlide(s => Math.min(s + 1, slides.length - 1));
+      } else if (e.key === "ArrowLeft") {
+        setSlide(s => Math.max(s - 1, 0));
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [slides.length]);
+
+  if (loading) {
+    return (
+      <div className={`fixed inset-0 flex flex-col items-center justify-center space-y-4 select-none ${isDark ? 'bg-black text-white' : 'bg-[#fff8e1] text-[#002a20]'}`}>
+        <div className={`w-10 h-10 border-2 rounded-full animate-spin ${isDark ? 'border-emerald-500/20 border-t-emerald-500' : 'border-[#002a20]/15 border-t-[#002a20]'}`} />
+        <p className={`text-xs font-bold tracking-[0.2em] uppercase animate-pulse ${isDark ? 'text-gray-500' : 'text-[#002a20]/50'}`}>Assembling Wrapped Story...</p>
+      </div>
+    );
+  }
+
+  if (errorState || !stats) {
+    return (
+      <div className={`fixed inset-0 flex flex-col items-center justify-center p-6 text-center space-y-6 select-none ${isDark ? 'bg-black text-white' : 'bg-[#fff8e1] text-[#002a20]'}`}>
+        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-md border ${
+          isDark 
+            ? 'bg-neutral-900 border-neutral-800 text-emerald-400' 
+            : 'bg-white border-[#002a20]/10 text-emerald-600 shadow-sm'
+        }`}>
+            <Sparkles size={28} className="animate-pulse" />
+        </div>
+        <div className="space-y-2">
+            <h2 className="text-3xl font-extrabold tracking-tight">Consistency Story</h2>
+            <p className={`text-sm max-w-xs mx-auto leading-relaxed ${isDark ? 'text-gray-500' : 'text-[#002a20]/60'}`}>{errorState || "Log check-ins on the dashboard first to unlock your wrapped stats!"}</p>
+        </div>
+        <button onClick={() => navigate('/dashboard')} className="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-full font-bold shadow-lg transition-all active:scale-95 cursor-pointer">
+          Go to Dashboard
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className={`fixed inset-0 overflow-hidden select-none transition-colors duration-1000 ${isDark ? 'text-white bg-black' : 'text-[#002a20] bg-[#fff8e1]'}`}>
-      <BackgroundEffects accent={slides[slide].accent} isDark={isDark} />
+      <BackgroundEffects accent={slides[slide]?.accent || "from-emerald-500/25"} isDark={isDark} />
 
       {/* Progress Bars */}
       <div className={`absolute top-0 left-0 right-0 z-50 flex gap-1.5 p-4 bg-gradient-to-b ${isDark ? 'from-black/80' : 'from-[#fff8e1]/80'} to-transparent`}>
@@ -528,9 +580,11 @@ export default function MonthlyWrapped({ user }) {
       {/* Slide Content wrapper */}
       <div className="h-full flex items-center justify-center">
         <AnimatePresence mode="wait">
-          <SlideContainer key={slide}>
-            {slides[slide].content}
-          </SlideContainer>
+          {slides[slide] && (
+            <SlideContainer key={slide}>
+              {slides[slide].content}
+            </SlideContainer>
+          )}
         </AnimatePresence>
       </div>
 

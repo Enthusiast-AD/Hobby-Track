@@ -58,18 +58,23 @@ const getHabits = asyncHandler(async (req, res) => {
             }
         }
 
-        const completionsCount = logs.filter(log => log.habitId.toString() === habit._id.toString()).length;
+        const habitLogs = logs.filter(log => log.habitId.toString() === habit._id.toString());
+        const completionsCount = habitLogs.length;
+        const totalFocusMinutes = habitLogs.reduce((acc, log) => acc + (log.duration || 0), 0);
+        const focusHours = parseFloat((totalFocusMinutes / 60).toFixed(1));
 
         return {
             ...habit.toObject(),
             completedToday: isCompleted,
             currentStreak: displayStreak,
-            completionsCount
+            completionsCount,
+            totalFocusMinutes,
+            focusHours
         };
     });
 
     return res.status(200).json(new ApiResponse(200, habitsWithStatus, 'Habits retrieved successfully'));
-})
+});
 
 const toggleArchiveHabit = asyncHandler(async(req,res) => {
     const {habitId} = req.params;
