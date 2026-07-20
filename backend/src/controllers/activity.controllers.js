@@ -364,6 +364,28 @@ const getMonthlyWrapped = asyncHandler(async (req, res) => {
         personaDesc = "You thrive when the world goes quiet. Late-night sessions are where your best work happens.";
     }
 
+    // Calculate top habits by focus duration (Top 3)
+    const habitFocusMinutes = {};
+    logs.forEach(log => {
+        const id = log.habitId?._id?.toString();
+        if (id && log.duration) {
+            habitFocusMinutes[id] = (habitFocusMinutes[id] || 0) + log.duration;
+        }
+    });
+
+    const topFocusHabits = Object.entries(habitFocusMinutes)
+        .map(([id, mins]) => {
+            const targetLog = logs.find(log => log.habitId?._id?.toString() === id);
+            return {
+                habitId: id,
+                title: targetLog?.habitId?.title || 'Habit',
+                totalMinutes: mins,
+                totalHours: parseFloat((mins / 60).toFixed(1))
+            };
+        })
+        .sort((a, b) => b.totalMinutes - a.totalMinutes)
+        .slice(0, 3);
+
     const monthName = new Date(y, m).toLocaleString("en-US", { month: "long" });
 
     return res.status(200).json(new ApiResponse(200, {
@@ -371,7 +393,9 @@ const getMonthlyWrapped = asyncHandler(async (req, res) => {
         month: monthName,
         year: y,
         total: totalCompletions,
+        totalFocusHours: parseFloat((totalFocusDuration / 60).toFixed(1)),
         topHabit,
+        topFocusHabits,
         completionRate,
         productiveTime,
         persona,
@@ -492,6 +516,28 @@ const getPublicWrapped = asyncHandler(async (req, res) => {
         personaDesc = "You thrive when the world goes quiet. Late-night sessions are where your best work happens.";
     }
 
+    // Calculate top habits by focus duration (Top 3)
+    const habitFocusMinutes = {};
+    logs.forEach(log => {
+        const id = log.habitId?._id?.toString();
+        if (id && log.duration) {
+            habitFocusMinutes[id] = (habitFocusMinutes[id] || 0) + log.duration;
+        }
+    });
+
+    const topFocusHabits = Object.entries(habitFocusMinutes)
+        .map(([id, mins]) => {
+            const targetLog = logs.find(log => log.habitId?._id?.toString() === id);
+            return {
+                habitId: id,
+                title: targetLog?.habitId?.title || 'Habit',
+                totalMinutes: mins,
+                totalHours: parseFloat((mins / 60).toFixed(1))
+            };
+        })
+        .sort((a, b) => b.totalMinutes - a.totalMinutes)
+        .slice(0, 3);
+
     const monthName = new Date(y, m).toLocaleString("en-US", { month: "long" });
 
     return res.status(200).json(new ApiResponse(200, {
@@ -500,7 +546,9 @@ const getPublicWrapped = asyncHandler(async (req, res) => {
         year: y,
         username: user.username,
         total: totalCompletions,
+        totalFocusHours: parseFloat((totalFocusDuration / 60).toFixed(1)),
         topHabit,
+        topFocusHabits,
         completionRate,
         productiveTime,
         persona,
@@ -508,4 +556,62 @@ const getPublicWrapped = asyncHandler(async (req, res) => {
     }, "Monthly Wrapped generated successfully"));
 });
 
-export { getUserStats, createActivityLog, getActivitiesByDate, getMonthlyWrapped, getPublicWrapped };
+const getFocusStats = asyncHandler(async (req, res) => {
+    const userId = req.user._id;
+
+    // Retrieve all activity logs with focus duration for this user
+    const logs = await ActivityLog.find({
+        userId,
+        duration: { $gt: 0 }
+    }).populate("habitId", "title color category type").sort({ date: -1 });
+
+    let totalFocusMinutes = 0;
+    const habitMap = {};
+
+    logs.forEach(log => {
+        const mins = log.duration || 0;
+        totalFocusMinutes += mins;
+
+        if (log.habitId && log.habitId._id) {
+            const hId = log.habitId._id.toString();
+            if (!habitMap[hId]) {
+                habitMap[hId] = {
+                    habitId: hId,
+                    title: log.habitId.title,
+                    color: log.habitId.color || '#10b981',
+                    category: log.habitId.category || 'General',
+                    totalMinutes: 0,
+                    totalHours: "0.0",
+                    sessionsCount: 0
+                };
+            }
+            habitMap[hId].totalMinutes += mins;
+            habitMap[hId].totalHours = (habitMap[hId].totalMinutes / 60).toFixed(1);
+            habitMap[hId].sessionsCount += 1;
+        }
+    });
+
+    const totalFocusHours = (totalFocusMinutes / 60).toFixed(1);
+    const habitStats = Object.values(habitMap).sort((a, b) => b.totalMinutes - a.totalMinutes);
+
+    // Format recent sessions (last 15 sessions)
+    const recentSessions = logs.slice(0, 15).map(log => ({
+        _id: log._id,
+        habitTitle: log.habitId ? log.habitId.title : 'Focus Session',
+        habitColor: log.habitId ? (log.habitId.color || '#10b981') : '#10b981',
+        durationMinutes: log.duration,
+        durationHours: (log.duration / 60).toFixed(1),
+        date: log.date,
+        note: log.note || 'Focus Session'
+    }));
+
+    return res.status(200).json(new ApiResponse(200, {
+        totalFocusMinutes,
+        totalFocusHours,
+        totalSessions: logs.length,
+        habitStats,
+        recentSessions
+    }, "Focus stats retrieved successfully"));
+});
+
+export { getUserStats, createActivityLog, getActivitiesByDate, getMonthlyWrapped, getPublicWrapped, getFocusStats };
