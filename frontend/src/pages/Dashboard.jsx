@@ -98,7 +98,8 @@ const Dashboard = ({ user, onLogout }) => {
                         ...h,
                         completedToday: true,
                         currentStreak: nextStreak,
-                        maxStreak: Math.max((h.maxStreak || 0), nextStreak)
+                        maxStreak: Math.max((h.maxStreak || 0), nextStreak),
+                        completionsCount: (h.completionsCount || 0) + 1
                     };
                 }
                 return h;
@@ -200,6 +201,7 @@ const Dashboard = ({ user, onLogout }) => {
             if (response.ok) {
                 toast.success("Habit deleted permanently");
                 animateCardExit(selectedHabitId);
+                setRefreshKey(prev => prev + 1);
             } else {
                 toast.error("Failed to delete habit");
             }
@@ -254,7 +256,8 @@ const Dashboard = ({ user, onLogout }) => {
                             ...h,
                             completedToday: true,
                             currentStreak: nextStreak,
-                            maxStreak: Math.max((h.maxStreak || 0), nextStreak)
+                            maxStreak: Math.max((h.maxStreak || 0), nextStreak),
+                            completionsCount: (h.completionsCount || 0) + 1
                         };
                     }
                     return h;
