@@ -1,0 +1,148 @@
+/* transitions.dev motion token scale + portable UI transitions */
+:root {
+  /* Durations */
+  --duration-stagger: 40ms;
+  --duration-micro: 80ms;
+  --duration-quick: 150ms;
+  --duration-fast: 250ms;
+  --duration-medium: 350ms;
+  --duration-slow: 400ms;
+
+  /* Easings */
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: ease-in-out;
+  --ease-out: ease-out;
+  --ease-linear: linear;
+
+  /* Distances & Scales */
+  --distance-micro: 4px;
+  --distance-base: 8px;
+  --distance-medium: 12px;
+  --scale-large: 0.96;
+  --scale-medium: 0.97;
+  --scale-small: 0.98;
+  --scale-tiny: 0.99;
+  --blur-small: 2px;
+
+  /* Semantic tokens */
+  --modal-open-dur: var(--duration-fast);
+  --modal-close-dur: var(--duration-quick);
+  --modal-scale: var(--scale-large);
+  --modal-ease: var(--ease-smooth-out);
+
+  --dropdown-open-dur: var(--duration-fast);
+  --dropdown-close-dur: var(--duration-quick);
+  --dropdown-pre-scale: var(--scale-medium);
+  --dropdown-ease: var(--ease-smooth-out);
+
+  --panel-open-dur: var(--duration-slow);
+  --panel-ease: var(--ease-smooth-out);
+
+  --tabs-dur: var(--duration-fast);
+  --tabs-ease: var(--ease-smooth-out);
+}
+
+.t-press {
+  transition:
+    transform var(--duration-quick) var(--ease-smooth-out),
+    background-color var(--duration-quick) var(--ease-out),
+    border-color var(--duration-quick) var(--ease-out),
+    color var(--duration-quick) var(--ease-out);
+}
+
+.t-press:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .t-hover-lift {
+    transition:
+      transform var(--duration-fast) var(--ease-smooth-out),
+      border-color var(--duration-fast) var(--ease-out),
+      box-shadow var(--duration-fast) var(--ease-out);
+  }
+  .t-hover-lift:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.t-modal {
+  transform-origin: center;
+  animation: tModalEnter var(--modal-open-dur) var(--modal-ease) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes tModalEnter {
+  from {
+    opacity: 0;
+    transform: scale(var(--modal-scale));
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.t-dropdown {
+  transform-origin: top right;
+  animation: tDropdownEnter var(--dropdown-open-dur) var(--dropdown-ease) forwards;
+  will-change: transform, opacity;
+}
+
+.t-dropdown[data-origin="bottom-right"] {
+  transform-origin: bottom right;
+}
+
+@keyframes tDropdownEnter {
+  from {
+    opacity: 0;
+    transform: scale(var(--dropdown-pre-scale));
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.t-panel-enter {
+  animation: tPanelEnter var(--panel-open-dur) var(--panel-ease) forwards;
+}
+
+@keyframes tPanelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--distance-base));
+    filter: blur(var(--blur-small));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+.t-tooltip {
+  transition:
+    opacity var(--duration-quick) var(--ease-out),
+    transform var(--duration-quick) var(--ease-out);
+}
+
+.t-sidebar {
+  transition: width var(--duration-fast) var(--ease-smooth-out);
+  will-change: width;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-press,
+  .t-hover-lift,
+  .t-modal,
+  .t-dropdown,
+  .t-panel-enter,
+  .t-tooltip,
+  .t-sidebar {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}

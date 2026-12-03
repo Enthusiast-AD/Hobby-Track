@@ -1,116 +1,125 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap');
 @import "tailwindcss";
+@import "./styles/transitions.css";
 
-@custom-variant dark (&:where(.dark, .dark *));
+@font-face {
+  font-family: "Roobert";
+  src: local("Roobert"), local("Roobert-Regular"), local("Roobert Regular");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
+@font-face {
+  font-family: "Roobert";
+  src: local("Roobert Medium"), local("Roobert-Medium");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Roobert";
+  src: local("Roobert SemiBold"), local("Roobert-SemiBold");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Roobert";
+  src: local("Roobert Bold"), local("Roobert-Bold");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-heading: "Roobert", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    color-scheme: dark;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-heading {
+    font-family: var(--font-heading);
+    letter-spacing: -0.025em;
   }
 }
 
-.animate-fade-in-up {
-  animation: fadeInUp 0.8s ease-out forwards;
+/* Seamless Top Black -> Mid Blue -> Bottom White radial gradient for Landing */
+.commit-landing-bg {
+  background-color: #ffffff;
+  background-image:
+    radial-gradient(
+      145% 92% at 50% 0%,
+      #04060b 0%,
+      #050914 15%,
+      #091736 31%,
+      #14388c 47%,
+      #2563eb 60%,
+      #60a5fa 73%,
+      #bfdbfe 84%,
+      #eff6ff 92%,
+      #ffffff 99%
+    );
+  background-repeat: no-repeat;
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(-10px); }
-  to { opacity: 1; transform: translateY(0); }
+/* Seamless Top Black -> Mid Blue -> Luminous Bottom Mist radial gradient for App */
+.commit-app-bg {
+  background-color: #04060b;
+  background-image:
+    radial-gradient(
+      135% 105% at 50% 0%,
+      #04060b 0%,
+      #050a16 26%,
+      #0a1d47 52%,
+      #1d4ed8 76%,
+      #60a5fa 90%,
+      #dbeafe 97%,
+      #f8fbff 100%
+    );
+  background-attachment: fixed;
+  background-repeat: no-repeat;
 }
 
-.animate-fade-in {
-  animation: fadeIn 0.2s ease-out forwards;
+/* High-contrast obsidian surface ensuring crisp readability over any gradient stop */
+.commit-surface {
+  background: rgba(7, 11, 20, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
-@keyframes pulseSlow {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.8; }
+.commit-surface-elevated {
+  background: rgba(10, 15, 28, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
 }
 
-.animate-pulse-slow {
-  animation: pulseSlow 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+.commit-surface-light {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
-/* Simulated tailwindcss-animate utilities */
-.animate-in {
-  animation-duration: 0.3s;
-  animation-fill-mode: forwards;
-  animation-timing-function: ease-out;
-  opacity: 0;
-}
-
-.fade-in {
-  opacity: 0;
-  animation-name: fadeIn;
-}
-
-.slide-in-from-top-2 {
-  opacity: 0;
-  transform: translateY(-0.5rem);
-  animation-name: slideInTop2;
-}
-
-.slide-in-from-top-4 {
-  opacity: 0;
-  transform: translateY(-1rem);
-  animation-name: slideInTop4;
-}
-
-@keyframes slideInTop2 {
-  from { opacity: 0; transform: translateY(-0.5rem); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes slideInTop4 {
-  from { opacity: 0; transform: translateY(-1rem); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@layer utilities {
-  .no-scrollbar::-webkit-scrollbar {
-    display: none;
-  }
-  .no-scrollbar {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .hide-scrollbar {
-  /* Hide horizontal scrollbar for Chrome, Safari, and newer Opera */
-  &::-webkit-scrollbar {
-    height: 0px;
-    background: transparent; /* Optional: makes it completely invisible */
-  }
-
-  /* Hide scrollbar for IE, Edge, and Firefox */
-  -ms-overflow-style: none;  /* IE and Edge */
-  scrollbar-width: none;     /* Firefox */
-  
-  /* Ensure horizontal scrolling is still allowed */
-  overflow-x: auto; 
-}
-
-/* Landing page specific */
-@keyframes gentleFloat {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
-}
-
-.animate-gentle-float {
-  animation: gentleFloat 6s ease-in-out infinite;
-}
-
-@keyframes subtlePulse {
-  0%, 100% { opacity: 0.4; }
-  50% { opacity: 0.7; }
-}
-
-.animate-subtle-pulse {
-  animation: subtlePulse 4s ease-in-out infinite;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
