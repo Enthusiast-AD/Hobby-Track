@@ -77,6 +77,17 @@
 
 /* Seamless Top Black -> Mid Blue -> Luminous Bottom Mist radial gradient for App */
 .commit-app-bg {
+  position: relative;
+  isolation: isolate;
+  background-color: #04060b;
+}
+
+.commit-app-bg::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-color: #04060b;
   background-image:
     radial-gradient(
@@ -89,7 +100,6 @@
       #dbeafe 97%,
       #f8fbff 100%
     );
-  background-attachment: fixed;
   background-repeat: no-repeat;
 }
 
