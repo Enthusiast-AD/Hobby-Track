@@ -22,7 +22,7 @@ Launch the interactive TUI:
 commit
 ```
 
-Point the CLI to a custom backend URL (defaults to `http://127.0.0.1:8000`):
+Point the CLI to a custom backend URL (defaults to `https://hobby-track.vercel.app`):
 
 ```bash
 commit config --api https://your-api.example.com

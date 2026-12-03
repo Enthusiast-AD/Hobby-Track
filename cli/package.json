@@ -1,11 +1,11 @@
 {
   "name": "commit-tui",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "Developer-first habit tracker CLI and full-screen interactive terminal UI for Commit.",
   "type": "module",
   "bin": {
-    "commit": "./bin/commit.js",
-    "commit-tui": "./bin/commit.js"
+    "commit": "bin/commit.js",
+    "commit-tui": "bin/commit.js"
   },
   "engines": {
     "node": ">=18.0.0"
