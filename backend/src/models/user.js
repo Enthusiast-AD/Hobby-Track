@@ -1,40 +1,60 @@
-import mongoose, {Schema} from 'mongoose';
-import bcrypt from 'bcryptjs';
+import mongoose, { Schema } from "mongoose";
+import bcrypt from "bcryptjs";
 
-const userSchema = new Schema({
-    username: {type: String, unique: true, sparse: true}, // sparse allows multiple null values
-    email: {
-        type: String, 
-        required: true, 
-        unique: true,
-        trim: true, 
-        lowercase: true
+const userSchema = new Schema(
+    {
+        username: { type: String, unique: true, sparse: true, trim: true, lowercase: true },
+        email: {
+            type: String,
+            required: true,
+            unique: true,
+            trim: true,
+            lowercase: true,
+        },
+        fullName: {
+            type: String,
+            required: true,
+            trim: true,
+            index: true,
+        },
+        avatar: { type: String },
+        password: {
+            type: String,
+            required: [
+                function () {
+                    return !this.googleId;
+                },
+                "Password is required if not using Google Auth",
+            ],
+        },
+        googleId: { type: String },
+        currentMotive: { type: String, default: "" },
+        isOnboardingComplete: { type: Boolean, default: false },
+        tokenVersion: { type: Number, default: 0 },
+        cliTokens: [
+            {
+                tokenId: { type: String, required: true },
+                name: { type: String, default: "CLI Token" },
+                prefix: { type: String, required: true },
+                createdAt: { type: Date, default: Date.now },
+                expiresAt: { type: Date, required: true },
+                lastUsedAt: { type: Date, default: null },
+            },
+        ],
     },
-    fullName: { 
-        type: String,
-        required: true,
-        trim: true, 
-        index: true
-    }, 
-    avatar: { type: String },
-    password: {
-        type: String,
-        required: [function() { return !this.googleId; }, 'Password is required if not using Google Auth']
-    },
-    googleId: { type: String },
-    currentMotive: {type: String, default: ''},
-    isOnboardingComplete: { type: Boolean, default: false }
-}, {timestamps: true});
+    { timestamps: true }
+);
 
-// Encrypt password before saving
+userSchema.index({ googleId: 1 }, { sparse: true });
+
 userSchema.pre("save", async function () {
-    if(!this.isModified("password")) return;
+    if (!this.isModified("password") || !this.password) return;
     this.password = await bcrypt.hash(this.password, 10);
 });
 
-// Check if password is correct
-userSchema.methods.isPasswordCorrect = async function(password){
-    return await bcrypt.compare(password, this.password)
-}
+userSchema.methods.isPasswordCorrect = async function (password) {
+    if (!this.password || typeof password !== "string") return false;
+    return await bcrypt.compare(password, this.password);
+};
 
-export const User = mongoose.model('User', userSchema);
+export const User = mongoose.model("User", userSchema);
