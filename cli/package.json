@@ -1,6 +1,6 @@
 {
   "name": "commit-tui",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Developer-first habit tracker CLI and full-screen interactive terminal UI for Commit.",
   "type": "module",
   "bin": {

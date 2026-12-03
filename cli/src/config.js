@@ -2,7 +2,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 
-const DEFAULT_API_URL = "https://hobby-track.vercel.app";
+export const DEFAULT_API_URL = "https://hobby-track.vercel.app";
 
 export function getConfigDir() {
     return process.env.COMMIT_CONFIG_DIR || path.join(os.homedir(), ".config", "commit");

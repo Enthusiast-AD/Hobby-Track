@@ -1,5 +1,5 @@
 import { api } from "../../api.js";
-import { getConfig, normalizeApiUrl, saveConfig } from "../../config.js";
+import { DEFAULT_API_URL, getConfig, normalizeApiUrl, saveConfig } from "../../config.js";
 import { drawBox, padRight, palette } from "../screen.js";
 
 export function createAuthState() {
@@ -10,7 +10,7 @@ export function createAuthState() {
         email: "",
         password: "",
         token: "",
-        apiUrl: config.apiUrl || "http://127.0.0.1:8000",
+        apiUrl: config.apiUrl || DEFAULT_API_URL,
         submitting: false,
         error: "",
     };
