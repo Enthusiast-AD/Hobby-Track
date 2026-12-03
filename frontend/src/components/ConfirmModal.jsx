@@ -1,28 +1,51 @@
-const ConfirmModal = ({ isOpen, onClose, onConfirm, title, message, confirmText = "Confirm", confirmColor = "bg-red-600 hover:bg-red-500" }) => {
+export default function ConfirmModal({
+    isOpen,
+    onClose,
+    onConfirm,
+    title,
+    message,
+    confirmText = "Confirm",
+    danger = false,
+}) {
     if (!isOpen) return null;
 
     return (
-        
-        <div className="fixed inset-0 bg-[#002a20]/20 dark:bg-black/80 flex items-center justify-center z-50 p-4 backdrop-blur-sm transition-colors">
-            
-    
-            <div className="bg-[#fff8e1] dark:bg-[#111] border border-[#002a20]/10 dark:border-white/10 rounded-xl p-6 w-full max-w-sm shadow-2xl transform transition-all scale-100">
-                <h3 className="text-xl font-bold text-[#002a20] dark:text-white mb-2">{title}</h3>
-                <p className="text-[#002a20]/60 dark:text-gray-400 mb-6">{message}</p>
-                
-                <div className="flex gap-4 justify-end">
-                    <button 
+        <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+            onClick={onClose}
+        >
+            <div
+                onClick={(e) => e.stopPropagation()}
+                className="t-modal commit-surface-elevated rounded-2xl p-6 w-full max-w-sm shadow-2xl space-y-5"
+            >
+                <div>
+                    <h3 className="font-heading text-lg font-semibold text-white">
+                        {title}
+                    </h3>
+                    <p className="text-sm text-slate-400 mt-1.5 leading-relaxed">
+                        {message}
+                    </p>
+                </div>
+
+                <div className="flex items-center justify-end gap-2.5">
+                    <button
+                        type="button"
                         onClick={onClose}
-                        className="text-[#002a20]/60 dark:text-gray-400 hover:text-[#002a20] dark:hover:text-white font-semibold transition-colors"
+                        className="px-4 py-2 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-white/[0.06] t-press cursor-pointer"
                     >
                         Cancel
                     </button>
-                    <button 
+                    <button
+                        type="button"
                         onClick={() => {
                             onConfirm();
                             onClose();
                         }}
-                        className={`${confirmColor} text-white font-bold py-2 px-6 rounded-lg transition-all shadow-md shadow-[#002a20]/10 dark:shadow-none`}
+                        className={`px-4 py-2 rounded-xl text-xs font-semibold t-press cursor-pointer ${
+                            danger
+                                ? "bg-red-500 hover:bg-red-400 text-white"
+                                : "bg-white hover:bg-blue-50 text-[#04060b]"
+                        }`}
                     >
                         {confirmText}
                     </button>
@@ -30,6 +53,4 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title, message, confirmText 
             </div>
         </div>
     );
-};
-
-export default ConfirmModal;
+}

@@ -1,340 +1,350 @@
-import { useState, useRef } from 'react';
-import { toast } from 'react-hot-toast';
-import {
-  Repeat,
-  CheckSquare,
-  Plus,
-  X,
-  Lightbulb,
-  Check,
-} from 'lucide-react';
+import { useEffect, useRef, useState } from "react";
+import { toast } from "react-hot-toast";
+import { Check, CheckSquare, ChevronRight, Repeat, Tag, X } from "lucide-react";
+import { apiRequest } from "../lib/api";
 
-const MAX_LENGTH = 60;
+const MAX_LENGTH = 80;
 
-const FREQ_CONFIG = {
-  daily: {
-    formTitle: 'Build a Habit',
-    nameLabel: 'Habit Name',
-    placeholder: 'What habit do you want to build?',
-    hint: 'Be specific: "Read 10 pages" instead of "Read"',
-    submitLabel: 'Create Habit',
-    description: 'Repeat every day',
-  },
-  todo: {
-    formTitle: 'Add a Task',
-    nameLabel: 'Task Name',
-    placeholder: 'What do you need to get done?',
-    hint: 'Be clear: "Email John about the report" instead of "Email"',
-    submitLabel: 'Create Task',
-    description: 'One-time task',
-  },
-};
-
-const FREQ_OPTIONS = [
-  {
-    type: 'daily',
-    label: 'Daily Habit',
-    sub: 'Repeats every day',
-    icon: <Repeat size={16} />,
-  },
-  {
-    type: 'todo',
-    label: 'One-time Task',
-    sub: 'Single task',
-    icon: <CheckSquare size={16} />,
-  },
+const CATEGORY_PRESETS = [
+    "Engineering",
+    "Learning",
+    "Fitness",
+    "Health",
+    "Work",
+    "General",
 ];
 
-const COLOR_PRESETS = ['#10b981', '#3b82f6', '#8b5cf6', '#f97316', '#ef4444', '#ec4899'];
+const COLOR_PRESETS = [
+    { hex: "#3b82f6", name: "Cobalt" },
+    { hex: "#60a5fa", name: "Sky" },
+    { hex: "#2563eb", name: "Royal" },
+    { hex: "#10b981", name: "Emerald" },
+    { hex: "#f59e0b", name: "Amber" },
+    { hex: "#ef4444", name: "Crimson" },
+];
 
-const HabitForm = ({ onHabitCreated }) => {
-  const [title, setTitle] = useState('');
-  const [type, setType] = useState('daily');
-  const [category, setCategory] = useState('');
-  const [color, setColor] = useState('#10b981');
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
+export default function HabitForm({ initialHabit = null, onHabitSaved, onClose }) {
+    const isEditing = Boolean(initialHabit);
+    const [title, setTitle] = useState(initialHabit?.title || "");
+    const [description, setDescription] = useState(initialHabit?.description || "");
+    const [type, setType] = useState(initialHabit?.type || "daily");
+    const [category, setCategory] = useState(initialHabit?.category || "General");
+    const [color, setColor] = useState(initialHabit?.color || "#3b82f6");
+    const [createMore, setCreateMore] = useState(false);
+    const [openPopover, setOpenPopover] = useState(null); // null | "category" | "color"
+    const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState("");
 
-  const inputRef = useRef(null);
+    const titleRef = useRef(null);
+    const popoverRef = useRef(null);
 
-  const config = FREQ_CONFIG[type];
-  const isValid = title.trim().length > 0;
-  const remainingChars = MAX_LENGTH - title.length;
+    useEffect(() => {
+        requestAnimationFrame(() => titleRef.current?.focus());
+    }, []);
 
-  const charClass =
-    remainingChars <= 5
-      ? 'text-red-500'
-      : remainingChars <= 15
-      ? 'text-amber-500'
-      : 'text-[#002a20]/40 dark:text-gray-500';
-
-  const handleTypeChange = (newType) => {
-    setType(newType);
-    setError('');
-  };
-
-  const handleTitleChange = (e) => {
-    setTitle(e.target.value);
-    if (e.target.value.trim()) setError('');
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    if (!isValid) {
-      setError(`Please enter a ${type === 'daily' ? 'habit' : 'task'} name`);
-      inputRef.current?.focus();
-      return;
-    }
-
-    const token = localStorage.getItem('token');
-
-    setIsLoading(true);
-    setError('');
-
-    try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/v1/habits`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            title: title.trim(),
-            type,
-            description: config.description,
-            category: category.trim() || 'General',
-            color
-          }),
+    useEffect(() => {
+        const onOutside = (e) => {
+            if (popoverRef.current && !popoverRef.current.contains(e.target)) {
+                setOpenPopover(null);
+            }
+        };
+        if (openPopover) {
+            document.addEventListener("mousedown", onOutside);
         }
-      );
+        return () => document.removeEventListener("mousedown", onOutside);
+    }, [openPopover]);
 
-      const data = await response.json();
+    const selectedColorObj =
+        COLOR_PRESETS.find((c) => c.hex.toLowerCase() === color.toLowerCase()) ||
+        COLOR_PRESETS[0];
 
-      if (response.ok) {
-        toast.success(
-          type === 'daily'
-            ? 'New habit unlocked! 🚀'
-            : 'Task added! Let\'s get it done ✅'
-        );
-        setTitle('');
-        setType('daily');
-        onHabitCreated(data.data);
-      } else {
-        toast.error(data?.message || `Could not create ${type === 'daily' ? 'habit' : 'task'}`);
-      }
-    } catch (err) {
-      console.error(err);
-      toast.error('Something went wrong. Please try again.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    const submitHabit = async () => {
+        if (!title.trim()) {
+            setError("Enter a habit title");
+            titleRef.current?.focus();
+            return;
+        }
 
-  return (
-    <form
-      onSubmit={handleSubmit}
-      className="flex flex-col gap-5 w-full text-[#002a20] dark:text-white"
-    >
-      {/* Frequency — moved to top so copy below reacts to it */}
-      
+        setIsLoading(true);
+        setError("");
 
-      {/* Name field — copy driven by selected type */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <label
-            htmlFor="habit-title"
-            className="text-xs font-bold uppercase tracking-wider text-[#002a20]/60 dark:text-gray-400 transition-all"
-          >
-            {config.nameLabel}
-          </label>
+        try {
+            const payload = {
+                title: title.trim(),
+                description:
+                    description.trim() ||
+                    (type === "daily" ? "Repeat every day" : "One-time task"),
+                category: category.trim() || "General",
+                color,
+                ...(isEditing ? {} : { type }),
+            };
 
-          <span className={`text-xs font-mono transition-colors ${charClass}`}>
-            {remainingChars} left
-          </span>
-        </div>
+            const data = isEditing
+                ? await apiRequest(`/habits/${initialHabit._id}`, {
+                      method: "PATCH",
+                      body: payload,
+                  })
+                : await apiRequest("/habits", {
+                      method: "POST",
+                      body: payload,
+                  });
 
-        <div className="relative">
-          <input
-            ref={inputRef}
-            id="habit-title"
-            type="text"
-            value={title}
-            maxLength={MAX_LENGTH}
-            onChange={handleTitleChange}
-            placeholder={config.placeholder}
-            aria-describedby="entry-hint entry-error"
-            className={`w-full rounded-xl border bg-white dark:bg-white/5 px-5 py-3.5 pr-11 text-base text-[#002a20] dark:text-white placeholder-[#002a20]/40 dark:placeholder-gray-600 transition-all focus:outline-none ${
-              error
-                ? 'border-red-500 focus:ring-2 focus:ring-red-500/20'
-                : 'border-[#002a20]/20 dark:border-white/20 focus:border-[#002a20] dark:focus:border-white focus:ring-2 focus:ring-[#002a20]/15 dark:focus:ring-white/15'
-            }`}
-          />
+            toast.success(isEditing ? "Habit updated" : "Habit created");
+            onHabitSaved(data, { keepOpen: !isEditing && createMore });
 
-          {title && (
-            <button
-              type="button"
-              aria-label="Clear input"
-              onClick={() => {
-                setTitle('');
-                setError('');
-                inputRef.current?.focus();
-              }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#002a20]/40 dark:text-gray-500 hover:text-[#002a20] dark:hover:text-white transition-colors"
+            if (!isEditing && createMore) {
+                setTitle("");
+                setDescription("");
+                requestAnimationFrame(() => titleRef.current?.focus());
+            }
+        } catch (err) {
+            toast.error(err.message || "Could not save habit");
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handleSubmit = (e) => {
+        e.preventDefault();
+        submitHabit();
+    };
+
+    const handleKeyDown = (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+            e.preventDefault();
+            submitHabit();
+        }
+    };
+
+    return (
+        <form onSubmit={handleSubmit} onKeyDown={handleKeyDown} className="text-slate-100">
+            {/* Linear Top Chrome */}
+            <div className="px-5 py-3 border-b border-white/[0.08] flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-xs text-slate-400">
+                    <span className="font-mono text-blue-300">Commit</span>
+                    <ChevronRight size={12} className="text-slate-600" />
+                    <span className="text-slate-200 font-medium">
+                        {isEditing ? "Edit habit" : "New habit"}
+                    </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                    <kbd className="hidden sm:inline-block font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/[0.06] text-slate-400">
+                        ESC
+                    </kbd>
+                    {onClose && (
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                            aria-label="Close modal"
+                        >
+                            <X size={15} />
+                        </button>
+                    )}
+                </div>
+            </div>
+
+            {/* Borderless Composer Body */}
+            <div className="px-5 pt-5 pb-3 space-y-2">
+                <input
+                    ref={titleRef}
+                    type="text"
+                    maxLength={MAX_LENGTH}
+                    value={title}
+                    onChange={(e) => {
+                        setTitle(e.target.value);
+                        if (e.target.value.trim()) setError("");
+                    }}
+                    placeholder={
+                        type === "daily" ? "Habit title" : "One-time task title"
+                    }
+                    className="w-full bg-transparent font-heading text-xl font-semibold text-white placeholder:text-slate-500 focus:outline-none"
+                />
+
+                <textarea
+                    rows={2}
+                    maxLength={240}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Add a daily target, cue, or note..."
+                    className="w-full bg-transparent text-sm text-slate-300 placeholder:text-slate-500 focus:outline-none resize-none leading-relaxed"
+                />
+
+                {error && <p className="text-xs text-red-400 pt-1">{error}</p>}
+            </div>
+
+            {/* Linear Property Chips */}
+            <div
+                ref={popoverRef}
+                className="px-5 pb-4 flex flex-wrap items-center gap-2 relative"
             >
-              <X size={15} />
-            </button>
-          )}
-        </div>
+                {/* Cadence Chip */}
+                <button
+                    type="button"
+                    disabled={isEditing}
+                    onClick={() =>
+                        !isEditing && setType((prev) => (prev === "daily" ? "todo" : "daily"))
+                    }
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium t-press ${
+                        isEditing
+                            ? "border-white/[0.08] bg-white/[0.03] text-slate-400 cursor-default"
+                            : "border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.08] text-slate-200 cursor-pointer"
+                    }`}
+                    title={isEditing ? "Cadence is fixed after creation" : "Click to toggle cadence"}
+                >
+                    {type === "daily" ? (
+                        <Repeat size={12} className="text-blue-400" />
+                    ) : (
+                        <CheckSquare size={12} className="text-blue-400" />
+                    )}
+                    <span>{type === "daily" ? "Daily habit" : "One-time task"}</span>
+                </button>
 
-        {error ? (
-          <p
-            id="entry-error"
-            role="alert"
-            className="flex items-center gap-1.5 text-xs text-red-500"
-          >
-            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white">
-              !
-            </span>
-            {error}
-          </p>
-        ) : (
-          <p
-            id="entry-hint"
-            className="flex items-center gap-1.5 text-xs text-[#002a20]/50 dark:text-gray-500"
-          >
-            <Lightbulb size={12} />
-            {config.hint}
-          </p>
-        )}
-      </div>
+                {/* Category Chip + Popover */}
+                <div className="relative">
+                    <button
+                        type="button"
+                        onClick={() =>
+                            setOpenPopover((p) => (p === "category" ? null : "category"))
+                        }
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.08] text-xs font-medium text-slate-200 t-press cursor-pointer"
+                    >
+                        <Tag size={12} className="text-slate-400" />
+                        <span>{category || "General"}</span>
+                    </button>
 
-      <div className="space-y-2">
-        <label className="text-xs font-bold uppercase tracking-wider text-[#002a20]/60 dark:text-gray-400">
-          Type
-        </label>
+                    {openPopover === "category" && (
+                        <div className="t-dropdown absolute left-0 top-9 w-56 commit-surface-elevated rounded-xl p-2 shadow-2xl z-30 space-y-2">
+                            <input
+                                type="text"
+                                maxLength={32}
+                                value={category}
+                                onChange={(e) => setCategory(e.target.value)}
+                                placeholder="Custom category..."
+                                className="w-full rounded-lg border border-white/[0.12] bg-white/[0.04] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-400"
+                            />
+                            <div className="space-y-0.5">
+                                {CATEGORY_PRESETS.map((cat) => (
+                                    <button
+                                        key={cat}
+                                        type="button"
+                                        onClick={() => {
+                                            setCategory(cat);
+                                            setOpenPopover(null);
+                                        }}
+                                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:bg-white/[0.07] hover:text-white cursor-pointer"
+                                    >
+                                        <span>{cat}</span>
+                                        {category === cat && (
+                                            <Check size={12} className="text-blue-300" />
+                                        )}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </div>
 
-        <div
-          role="radiogroup"
-          aria-label="Entry type"
-          className="grid grid-cols-2 gap-3 mt-1"
-        >
-          {FREQ_OPTIONS.map((opt) => {
-            const active = type === opt.type;
+                {/* Color Chip + Popover */}
+                <div className="relative">
+                    <button
+                        type="button"
+                        onClick={() =>
+                            setOpenPopover((p) => (p === "color" ? null : "color"))
+                        }
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.08] text-xs font-medium text-slate-200 t-press cursor-pointer"
+                    >
+                        <span
+                            className="w-2.5 h-2.5 rounded-full"
+                            style={{ backgroundColor: color }}
+                        />
+                        <span>{selectedColorObj.name}</span>
+                    </button>
 
-            return (
-              <button
-                key={opt.type}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => handleTypeChange(opt.type)}
-                className={`relative flex flex-col items-start gap-2 rounded-xl border p-4 text-left transition-all duration-200 ${
-                  active
-                    ? 'bg-[#002a20] dark:bg-white border-[#002a20] dark:border-white ring-2 ring-[#002a20]/20 dark:ring-white/20 shadow-lg shadow-[#002a20]/15'
-                    : 'bg-white dark:bg-white/5 border-[#002a20]/10 dark:border-white/10 hover:border-[#002a20]/30 dark:hover:border-white/20 hover:bg-[#002a20]/5 dark:hover:bg-white/10 cursor-pointer'
-                }`}
-              >
-                {active && (
-                  <div className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500">
-                    <Check size={12} className="text-white" />
-                  </div>
+                    {openPopover === "color" && (
+                        <div className="t-dropdown absolute left-0 top-9 w-44 commit-surface-elevated rounded-xl p-1.5 shadow-2xl z-30 space-y-0.5">
+                            {COLOR_PRESETS.map((c) => (
+                                <button
+                                    key={c.hex}
+                                    type="button"
+                                    onClick={() => {
+                                        setColor(c.hex);
+                                        setOpenPopover(null);
+                                    }}
+                                    className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:bg-white/[0.07] hover:text-white cursor-pointer"
+                                >
+                                    <span className="inline-flex items-center gap-2">
+                                        <span
+                                            className="w-2.5 h-2.5 rounded-full"
+                                            style={{ backgroundColor: c.hex }}
+                                        />
+                                        {c.name}
+                                    </span>
+                                    {color.toLowerCase() === c.hex.toLowerCase() && (
+                                        <Check size={12} className="text-blue-300" />
+                                    )}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
+                <span className="ml-auto font-mono text-[10px] text-slate-500">
+                    {MAX_LENGTH - title.length} chars left
+                </span>
+            </div>
+
+            {/* Bottom Action Bar */}
+            <div className="px-5 py-3.5 border-t border-white/[0.08] bg-white/[0.02] flex items-center justify-between gap-3 rounded-b-2xl">
+                {!isEditing ? (
+                    <label className="inline-flex items-center gap-2 text-xs text-slate-400 cursor-pointer select-none">
+                        <button
+                            type="button"
+                            role="switch"
+                            aria-checked={createMore}
+                            onClick={() => setCreateMore((p) => !p)}
+                            className={`w-7 h-4 rounded-full p-0.5 transition-colors cursor-pointer ${
+                                createMore ? "bg-blue-500" : "bg-white/15"
+                            }`}
+                        >
+                            <span
+                                className={`block w-3 h-3 rounded-full bg-white transition-transform ${
+                                    createMore ? "translate-x-3" : "translate-x-0"
+                                }`}
+                            />
+                        </button>
+                        <span>Create more</span>
+                    </label>
+                ) : (
+                    <span className="font-mono text-[11px] text-slate-500">
+                        ⌘↵ to save
+                    </span>
                 )}
 
-                <div
-                  className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
-                    active
-                      ? 'bg-white/15 text-white dark:bg-black/15 dark:text-black'
-                      : 'bg-[#002a20]/8 text-[#002a20]/60 dark:bg-white/10 dark:text-gray-400'
-                  }`}
-                >
-                  {opt.icon}
+                <div className="flex items-center gap-2">
+                    {onClose && (
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            className="px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-white/[0.06] t-press cursor-pointer"
+                        >
+                            Cancel
+                        </button>
+                    )}
+                    <button
+                        type="submit"
+                        disabled={isLoading}
+                        className="px-4 py-2 rounded-lg bg-white text-[#04060b] hover:bg-blue-50 text-xs font-semibold t-press disabled:opacity-50 cursor-pointer"
+                    >
+                        {isLoading
+                            ? "Saving..."
+                            : isEditing
+                            ? "Save changes"
+                            : "Create habit"}
+                    </button>
                 </div>
-
-                <div>
-                  <p
-                    className={`text-sm font-semibold ${
-                      active ? 'text-white dark:text-black' : 'text-[#002a20] dark:text-white'
-                    }`}
-                  >
-                    {opt.label}
-                  </p>
-                  <p
-                    className={`mt-1 text-xs ${
-                      active ? 'text-white/60 dark:text-black/60' : 'text-[#002a20]/45 dark:text-gray-500'
-                    }`}
-                  >
-                    {opt.sub}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Category & Color Accents */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {/* Category Input */}
-        <div className="space-y-2">
-          <label htmlFor="habit-category" className="text-xs font-bold uppercase tracking-wider text-[#002a20]/60 dark:text-gray-400">
-            Category
-          </label>
-          <input
-            id="habit-category"
-            type="text"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            placeholder="e.g. Fitness, Work, Mind"
-            className="w-full rounded-xl border border-[#002a20]/20 dark:border-white/20 bg-white dark:bg-white/5 px-4 py-3 text-sm text-[#002a20] dark:text-white placeholder-[#002a20]/40 dark:placeholder-gray-600 focus:outline-none focus:border-[#002a20] dark:focus:border-white focus:ring-2 focus:ring-[#002a20]/10 dark:focus:ring-white/10 transition-all font-medium"
-          />
-        </div>
-
-        {/* Color Palette Selector */}
-        <div className="space-y-2">
-          <label className="text-xs font-bold uppercase tracking-wider text-[#002a20]/60 dark:text-gray-400">
-            Color Accent
-          </label>
-          <div className="flex items-center gap-3 h-11">
-            {COLOR_PRESETS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setColor(c)}
-                style={{ backgroundColor: c }}
-                className={`w-6 h-6 rounded-full cursor-pointer transition-all relative ${
-                  color === c 
-                    ? 'scale-125 ring-2 ring-offset-2 ring-[#002a20] dark:ring-offset-black dark:ring-white shadow-sm' 
-                    : 'hover:scale-110'
-                }`}
-                title={c}
-              >
-                {color === c && <Check size={11} className="text-white absolute inset-0 m-auto font-bold" />}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Submit */}
-      <button
-        type="submit"
-        disabled={isLoading}
-        className="w-full rounded-xl bg-[#002a20] dark:bg-white text-white dark:text-black font-bold py-3.5 flex items-center justify-center gap-2 text-base transition-all duration-200 hover:bg-[#003d2e] dark:hover:bg-gray-100 active:scale-[0.99] shadow-lg shadow-[#002a20]/20 dark:shadow-none disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-      >
-        {isLoading ? (
-          <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 dark:border-black/30 border-t-white dark:border-t-black" />
-        ) : (
-          <>
-            <Plus size={20} />
-            {config.submitLabel}
-          </>
-        )}
-      </button>
-    </form>
-  );
-};
-
-export default HabitForm;
+            </div>
+        </form>
+    );
+}

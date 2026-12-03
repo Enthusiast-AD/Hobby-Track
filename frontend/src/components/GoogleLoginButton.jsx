@@ -1,46 +1,37 @@
-import { GoogleLogin } from '@react-oauth/google';
+import { GoogleLogin } from "@react-oauth/google";
+import { toast } from "react-hot-toast";
+import { apiRequest } from "../lib/api";
 
-const GoogleLoginButton = ({ onLoginSuccess }) => {
+export default function GoogleLoginButton({ onLoginSuccess }) {
+    const handleSuccess = async (credentialResponse) => {
+        const idToken = credentialResponse?.credential;
+        if (!idToken) {
+            toast.error("Google sign-in failed");
+            return;
+        }
 
-  const handleSuccess = async (credentialResponse) => {
-    
-    const idToken = credentialResponse.credential;
+        try {
+            const data = await apiRequest("/auth/google", {
+                method: "POST",
+                body: { idToken },
+                auth: false,
+            });
+            onLoginSuccess(data);
+        } catch (err) {
+            toast.error(err.message || "Google sign-in failed");
+        }
+    };
 
-    try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/auth/google`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ idToken }),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        onLoginSuccess(data.data);
-      } else {
-        console.error("Backend login failed:", data.message);
-      }
-
-    } catch (error) {
-      console.error("Network error during login:", error);
-    }
-  };
-
-  return (
-    <div className="flex justify-center">
-        
-        <GoogleLogin
-            onSuccess={handleSuccess}
-            onError={() => {
-              console.log('Login Failed');
-            }}
-            theme="filled_black" 
-            shape="pill"
-        />
-    </div>
-  );
-};
-
-export default GoogleLoginButton;
+    return (
+        <div className="flex justify-center">
+            <GoogleLogin
+                onSuccess={handleSuccess}
+                onError={() => {
+                    toast.error("Google sign-in failed");
+                }}
+                theme="filled_black"
+                shape="pill"
+            />
+        </div>
+    );
+}
