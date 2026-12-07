@@ -58,3 +58,42 @@ export const verifyJWT = asyncHandler(async (req, _, next) => {
     req.user = cleanUser;
     next();
 });
+
+export const optionalVerifyJWT = asyncHandler(async (req, _, next) => {
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+        req.user = null;
+        return next();
+    }
+
+    const authHeader = req.header("Authorization");
+    const bearerToken =
+        typeof authHeader === "string" && authHeader.startsWith("Bearer ")
+            ? authHeader.slice(7).trim()
+            : null;
+    const token = req.cookies?.accessToken || bearerToken;
+
+    if (!token) {
+        req.user = null;
+        return next();
+    }
+
+    try {
+        const decodedToken = jwt.verify(token, secret);
+        const userDoc = await User.findById(decodedToken?._id).select("-password -googleId");
+        if (
+            !userDoc ||
+            (decodedToken.tokenVersion ?? 0) !== (userDoc.tokenVersion ?? 0)
+        ) {
+            req.user = null;
+            return next();
+        }
+        const cleanUser = userDoc.toObject();
+        delete cleanUser.cliTokens;
+        req.user = cleanUser;
+    } catch {
+        req.user = null;
+    }
+
+    return next();
+});

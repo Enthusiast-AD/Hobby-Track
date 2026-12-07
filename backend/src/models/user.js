@@ -31,6 +31,15 @@ const userSchema = new Schema(
         currentMotive: { type: String, default: "" },
         isOnboardingComplete: { type: Boolean, default: false },
         tokenVersion: { type: Number, default: 0 },
+        privacy: {
+            hideHabitNamesOnShare: { type: Boolean, default: true },
+            isPublicProfile: { type: Boolean, default: true },
+            allowPublicWrapped: { type: Boolean, default: true },
+        },
+        streakFreeze: {
+            frozenDates: { type: [String], default: [] },
+            monthlyAllowance: { type: Number, default: 2 },
+        },
         cliTokens: [
             {
                 tokenId: { type: String, required: true },
