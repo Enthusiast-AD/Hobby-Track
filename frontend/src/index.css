@@ -103,6 +103,27 @@
   background-repeat: no-repeat;
 }
 
+/* Full-screen Story Theater overlay (unlayered so it never clashes with .commit-app-bg) */
+.commit-theater-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background-color: #04060b;
+  background-image:
+    radial-gradient(
+      135% 105% at 50% 0%,
+      #04060b 0%,
+      #050a16 26%,
+      #0a1d47 52%,
+      #1d4ed8 76%,
+      #60a5fa 90%,
+      #dbeafe 97%,
+      #f8fbff 100%
+    );
+  background-repeat: no-repeat;
+  overflow-y: auto;
+}
+
 /* High-contrast obsidian surface ensuring crisp readability over any gradient stop */
 .commit-surface {
   background: rgba(7, 11, 20, 0.84);

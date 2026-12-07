@@ -98,7 +98,7 @@ export default function CommandPalette({ user, onLogout }) {
     const navItems = [
         { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, action: () => navigate("/dashboard") },
         { id: "focus", label: "Focus timer", icon: Timer, action: () => navigate("/focus") },
-        { id: "wrapped", label: "Monthly Wrapped", icon: TrendingUp, action: () => navigate("/wrapped") },
+        { id: "wrapped", label: "Wrapped", icon: TrendingUp, action: () => navigate("/wrapped") },
         { id: "profile", label: "Profile & CLI token", icon: User, action: () => navigate("/profile") },
     ];
 

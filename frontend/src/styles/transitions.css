@@ -267,6 +267,138 @@
   }
 }
 
+/* Wrapped Story Theater & Reward Motions */
+.t-wrapped-backdrop {
+  animation: tWrappedFadeIn var(--duration-fast) var(--ease-out) forwards;
+}
+
+.t-wrapped-slide-next {
+  animation: tWrappedSlideNext 360ms var(--ease-smooth-out) forwards;
+  will-change: transform, opacity;
+}
+
+.t-wrapped-slide-prev {
+  animation: tWrappedSlidePrev 360ms var(--ease-smooth-out) forwards;
+  will-change: transform, opacity;
+}
+
+.t-wrapped-stagger {
+  opacity: 0;
+  animation: tWrappedStaggerRise 420ms var(--ease-smooth-out) forwards;
+  animation-delay: calc(var(--stagger-index, 0) * 60ms);
+  will-change: transform, opacity;
+}
+
+.t-wrapped-emblem-reveal {
+  opacity: 0;
+  animation: tWrappedEmblemReveal 560ms var(--ease-smooth-out) forwards;
+  animation-delay: 80ms;
+  will-change: transform, opacity;
+}
+
+.t-wrapped-bar-grow {
+  transform-origin: left center;
+  animation: tWrappedBarGrowX 580ms var(--ease-smooth-out) forwards;
+  animation-delay: calc(var(--stagger-index, 0) * 55ms + 120ms);
+  will-change: transform;
+}
+
+.t-wrapped-bar-grow-y {
+  transform-origin: center bottom;
+  animation: tWrappedBarGrowY 620ms var(--ease-smooth-out) forwards;
+  animation-delay: calc(var(--stagger-index, 0) * 40ms + 100ms);
+  will-change: transform;
+}
+
+.t-wrapped-pulse-dot {
+  animation: tWrappedPulseDot 2.2s var(--ease-in-out) infinite;
+}
+
+@keyframes tWrappedFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes tWrappedSlideNext {
+  from {
+    opacity: 0;
+    transform: translate3d(22px, 0, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes tWrappedSlidePrev {
+  from {
+    opacity: 0;
+    transform: translate3d(-22px, 0, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes tWrappedStaggerRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tWrappedEmblemReveal {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes tWrappedBarGrowX {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes tWrappedBarGrowY {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes tWrappedPulseDot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(96, 165, 250, 0.55);
+  }
+  50% {
+    opacity: 0.88;
+    transform: scale(1.12);
+    box-shadow: 0 0 0 5px rgba(96, 165, 250, 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .t-press,
   .t-hover-lift,
@@ -282,10 +414,23 @@
   .sidebar-toggle-chevron,
   .sidebar-tooltip,
   .t-drawer-backdrop,
-  .t-drawer-panel {
+  .t-drawer-panel,
+  .t-wrapped-backdrop,
+  .t-wrapped-slide-next,
+  .t-wrapped-slide-prev,
+  .t-wrapped-stagger,
+  .t-wrapped-emblem-reveal,
+  .t-wrapped-bar-grow,
+  .t-wrapped-bar-grow-y,
+  .t-wrapped-pulse-dot {
     animation: none !important;
     transition: none !important;
     filter: none !important;
+  }
+
+  .t-wrapped-stagger,
+  .t-wrapped-emblem-reveal {
+    opacity: 1 !important;
   }
 
   .t-press,
@@ -293,7 +438,13 @@
   .t-modal,
   .t-dropdown,
   .t-panel-enter,
-  .t-tooltip {
+  .t-tooltip,
+  .t-wrapped-slide-next,
+  .t-wrapped-slide-prev,
+  .t-wrapped-stagger,
+  .t-wrapped-emblem-reveal,
+  .t-wrapped-bar-grow,
+  .t-wrapped-bar-grow-y {
     transform: none !important;
   }
 }

@@ -71,6 +71,12 @@ function AppContent({ user, setUser, handleLogout }) {
         toast.success("Signed in");
     };
 
+    const handleUserUpdate = (updatedUser) => {
+        if (!updatedUser) return;
+        localStorage.setItem("user", JSON.stringify(updatedUser));
+        setUser(updatedUser);
+    };
+
     return (
         <>
             <CommandPalette user={user} onLogout={handleLogout} />
@@ -142,11 +148,19 @@ function AppContent({ user, setUser, handleLogout }) {
                     path="/wrapped"
                     element={
                         user ? (
-                            <MonthlyWrapped user={user} onLogout={handleLogout} />
+                            <MonthlyWrapped
+                                user={user}
+                                onLogout={handleLogout}
+                                onUserUpdate={handleUserUpdate}
+                            />
                         ) : (
                             <Navigate to="/login" />
                         )
                     }
+                />
+                <Route
+                    path="/wrapped/share/:username/year/:year"
+                    element={<ShareWrapped />}
                 />
                 <Route path="/wrapped/share/:username/:year/:month" element={<ShareWrapped />} />
                 <Route path="/u/:username" element={<PublicProfile />} />
@@ -159,6 +173,7 @@ function AppContent({ user, setUser, handleLogout }) {
                                 user={user}
                                 onLogout={handleLogout}
                                 onTokenRefresh={handleAuthSuccess}
+                                onUserUpdate={handleUserUpdate}
                             />
                         ) : (
                             <Navigate to="/login" />
