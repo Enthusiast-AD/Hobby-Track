@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "react-hot-toast";
-import { Archive, HelpCircle, Plus, X } from "lucide-react";
+import { Archive, ArrowRight, BarChart3, HelpCircle, Plus, Snowflake, X } from "lucide-react";
+import { BorderBeam } from "border-beam";
 import { TextMorph } from "torph/react";
 import AppShell from "../components/AppShell";
 import ContributionGraph from "../components/ContributionGraph";
@@ -10,6 +12,11 @@ import ConfirmModal from "../components/ConfirmModal";
 import ReflectionModal from "../components/ReflectionModal";
 import HowItWorksModal from "../components/HowItWorksModal";
 import { apiRequest, getLocalDate } from "../lib/api";
+import {
+    dismissDropBanner,
+    getActiveDropWindow,
+    isDropBannerDismissed,
+} from "../utils/wrappedSchedule";
 
 export default function Dashboard({ user, onLogout }) {
     const [habits, setHabits] = useState([]);
@@ -24,7 +31,13 @@ export default function Dashboard({ user, onLogout }) {
     const [showQuickStart, setShowQuickStart] = useState(
         () => localStorage.getItem("commit_quickstart_dismissed") !== "true"
     );
+    const [activeDrop, setActiveDrop] = useState(() => {
+        const drop = getActiveDropWindow();
+        if (!drop) return null;
+        return isDropBannerDismissed(drop.type, drop.year, drop.month) ? null : drop;
+    });
     const [guideOpen, setGuideOpen] = useState(false);
+    const [freezingYesterday, setFreezingYesterday] = useState(false);
 
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingHabit, setEditingHabit] = useState(null);
@@ -234,6 +247,32 @@ export default function Dashboard({ user, onLogout }) {
         setShowQuickStart(false);
     };
 
+    const handleDismissDropBanner = () => {
+        if (!activeDrop) return;
+        dismissDropBanner(activeDrop.type, activeDrop.year, activeDrop.month);
+        setActiveDrop(null);
+    };
+
+    const handleUseStreakFreeze = async () => {
+        if (freezingYesterday) return;
+        setFreezingYesterday(true);
+        try {
+            const res = await apiRequest("/activity/streak-freeze", {
+                method: "POST",
+                body: { localDate: getLocalDate() },
+            });
+            toast.success(
+                `Yesterday protected (${res?.remainingThisMonth ?? 0} passes left this month)`
+            );
+            setRefreshKey((prev) => prev + 1);
+            await fetchHabits();
+        } catch (err) {
+            toast.error(err.message || "Could not apply recovery pass");
+        } finally {
+            setFreezingYesterday(false);
+        }
+    };
+
     const dailyHabits = habits.filter((h) => h.type === "daily");
     const dailyCount = dailyHabits.length;
     const completedCount = dailyHabits.filter((h) => h.completedToday).length;
@@ -334,6 +373,83 @@ export default function Dashboard({ user, onLogout }) {
                     </div>
                 )}
 
+                {/* Active Wrapped Drop Banner (last 7 days of month / December) */}
+                {activeDrop && activeTab === "active" && (
+                    <BorderBeam
+                        colorVariant="ice"
+                        size="md"
+                        theme="dark"
+                        active
+                        strength={0.55}
+                        duration={4.8}
+                        borderRadius={16}
+                        className="w-full block"
+                    >
+                        <div className="commit-surface-elevated rounded-2xl px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="flex items-start sm:items-center gap-3">
+                                <div className="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-400/25 flex items-center justify-center text-blue-300 shrink-0">
+                                    <BarChart3 size={16} />
+                                </div>
+                                <div>
+                                    <p className="font-heading text-sm font-semibold text-white">
+                                        {activeDrop.title}
+                                    </p>
+                                    <p className="text-xs text-slate-400">
+                                        {activeDrop.subtitle}
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                                <Link
+                                    to={`/wrapped?launch=${activeDrop.type}`}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#04060b] hover:bg-blue-50 text-xs font-semibold t-press"
+                                >
+                                    <span>Unseal Wrapped</span>
+                                    <ArrowRight size={13} />
+                                </Link>
+                                <button
+                                    type="button"
+                                    onClick={handleDismissDropBanner}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                                    aria-label="Dismiss Wrapped drop banner"
+                                >
+                                    <X size={14} />
+                                </button>
+                            </div>
+                        </div>
+                    </BorderBeam>
+                )}
+
+                {/* Streak Freeze / Recovery Pass Banner */}
+                {activeTab === "active" && statsData?.streakFreeze?.canRecoverYesterday && (
+                    <div className="commit-surface rounded-2xl px-4 py-3.5 sm:px-5 border-sky-400/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 t-panel-enter">
+                        <div className="flex items-start sm:items-center gap-3">
+                            <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-300 shrink-0">
+                                <Snowflake size={16} />
+                            </div>
+                            <div>
+                                <p className="font-heading text-sm font-semibold text-white">
+                                    Protect your {statsData.streakFreeze.atRiskStreak}-day streak
+                                </p>
+                                <p className="text-xs text-slate-400">
+                                    Yesterday ({statsData.streakFreeze.yesterdayDate}) had no commits. Apply a recovery pass to bridge the gap without faking logs ({statsData.streakFreeze.remainingThisMonth}/{statsData.streakFreeze.allowance} left this month).
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            disabled={freezingYesterday}
+                            onClick={handleUseStreakFreeze}
+                            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-sky-400/15 border border-sky-300/35 hover:bg-sky-400/25 text-xs font-semibold text-sky-100 t-press cursor-pointer shrink-0 self-end sm:self-center disabled:opacity-60"
+                        >
+                            <Snowflake size={13} />
+                            <span>
+                                {freezingYesterday ? "Applying..." : "Use recovery pass"}
+                            </span>
+                        </button>
+                    </div>
+                )}
+
                 {/* Precision Metric Row */}
                 {activeTab === "active" && (
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -379,7 +495,13 @@ export default function Dashboard({ user, onLogout }) {
                             <span className="font-mono text-2xl font-bold text-blue-300 mt-1 block">
                                 <TextMorph>{`${statsData?.streaks?.current || 0}d`}</TextMorph>
                             </span>
-                            <span className="text-[11px] text-slate-500">Consecutive days</span>
+                            <span className="text-[11px] font-mono text-slate-500">
+                                {statsData?.streakFreeze
+                                    ? statsData.streakFreeze.yesterdayFrozen
+                                        ? `Yesterday frozen · ${statsData.streakFreeze.remainingThisMonth}/${statsData.streakFreeze.allowance} left`
+                                        : `${statsData.streakFreeze.remainingThisMonth}/${statsData.streakFreeze.allowance} recovery passes`
+                                    : "Consecutive days"}
+                            </span>
                         </div>
 
                         <div className="commit-surface rounded-2xl p-4">

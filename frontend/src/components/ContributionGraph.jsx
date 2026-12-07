@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Clock, X } from "lucide-react";
 import { TextMorph } from "torph/react";
-import { apiRequest } from "../lib/api";
+import { apiRequest, getLocalDate } from "../lib/api";
 import { buildContributionMatrix } from "../utils/dateHelpers";
 
 const LEVEL_STYLES = {
@@ -23,6 +23,7 @@ export default function ContributionGraph({
     weeks = 53,
 }) {
     const [rawStats, setRawStats] = useState([]);
+    const [frozenDates, setFrozenDates] = useState([]);
     const [streaks, setStreaks] = useState({ current: 0, max: 0 });
     const [selectedDate, setSelectedDate] = useState(null);
     const [selectedActivities, setSelectedActivities] = useState([]);
@@ -43,14 +44,17 @@ export default function ContributionGraph({
         let cancelled = false;
         const fetchStats = async () => {
             try {
-                const result = await apiRequest(`/activity/stats/${userId}`, {
-                    auth: false,
+                const query = isPublic ? "" : `?localDate=${getLocalDate()}`;
+                const result = await apiRequest(`/activity/stats/${userId}${query}`, {
+                    auth: !isPublic,
                 });
                 if (cancelled) return;
 
                 const statsList = result?.stats || [];
                 const streaksData = result?.streaks || { current: 0, max: 0 };
+                const frozenList = Array.isArray(result?.frozenDates) ? result.frozenDates : [];
                 setRawStats(statsList);
+                setFrozenDates(frozenList);
                 setStreaks(streaksData);
 
                 if (onStatsLoaded) {
@@ -71,6 +75,8 @@ export default function ContributionGraph({
                         totalContributions: total,
                         activeDays: active,
                         completionRate: rate,
+                        frozenDates: frozenList,
+                        streakFreeze: result?.streakFreeze || null,
                     });
                 }
             } catch {
@@ -80,6 +86,8 @@ export default function ContributionGraph({
                         totalContributions: 0,
                         activeDays: 0,
                         completionRate: 0,
+                        frozenDates: [],
+                        streakFreeze: null,
                     });
                 }
             }
@@ -89,7 +97,9 @@ export default function ContributionGraph({
         return () => {
             cancelled = true;
         };
-    }, [userId, refreshKey, demoData, joinedAt, onStatsLoaded]);
+    }, [userId, refreshKey, demoData, joinedAt, onStatsLoaded, isPublic]);
+
+    const frozenSet = useMemo(() => new Set(frozenDates), [frozenDates]);
 
     const { columns, days, months } = useMemo(
         () => buildContributionMatrix(rawStats, weeks),
@@ -177,6 +187,7 @@ export default function ContributionGraph({
             y,
             date: day.date,
             count: day.count,
+            frozen: day.count === 0 && frozenSet.has(day.date),
         });
     };
 
@@ -292,17 +303,23 @@ export default function ContributionGraph({
                                 <div key={colIdx} className="grid grid-rows-7 gap-[3px]">
                                     {col.map((day) => {
                                         const isSelected = selectedDate === day.date;
+                                        const isFrozen = day.count === 0 && frozenSet.has(day.date);
+                                        const cellStyle = isFrozen
+                                            ? "bg-sky-400/15 ring-1 ring-inset ring-sky-300/65"
+                                            : LEVEL_STYLES[day.level];
                                         return (
                                             <button
                                                 key={day.date}
                                                 type="button"
-                                                aria-label={`${day.date}: ${day.count} commits`}
+                                                aria-label={
+                                                    isFrozen
+                                                        ? `${day.date}: Streak freeze recovery pass`
+                                                        : `${day.date}: ${day.count} commits`
+                                                }
                                                 onClick={() => handleDateClick(day)}
                                                 onMouseEnter={(e) => handleCellHover(e, day)}
                                                 onMouseLeave={() => setHoveredCell(null)}
-                                                className={`w-full aspect-square rounded-[2.5px] cursor-pointer transition-transform duration-150 focus:outline-none hover:scale-125 ${
-                                                    LEVEL_STYLES[day.level]
-                                                } ${
+                                                className={`w-full aspect-square rounded-[2.5px] cursor-pointer transition-transform duration-150 focus:outline-none hover:scale-125 ${cellStyle} ${
                                                     isSelected
                                                         ? "ring-1 ring-white scale-125"
                                                         : ""
@@ -328,7 +345,14 @@ export default function ContributionGraph({
                     }}
                 >
                     <span className="font-mono font-semibold text-white">
-                        {hoveredCell.count} {hoveredCell.count === 1 ? "commit" : "commits"}
+                        {hoveredCell.frozen ? (
+                            <span className="text-sky-300">Recovery pass</span>
+                        ) : (
+                            <>
+                                {hoveredCell.count}{" "}
+                                {hoveredCell.count === 1 ? "commit" : "commits"}
+                            </>
+                        )}
                     </span>
                     <span className="text-slate-400 ml-2">
                         {formatReadableDate(hoveredCell.date)}
