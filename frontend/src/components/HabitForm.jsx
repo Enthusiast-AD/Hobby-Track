@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
-import { Check, CheckSquare, ChevronRight, Repeat, Tag, X } from "lucide-react";
+import { Check, CheckSquare, ChevronRight, Globe, Lock, Repeat, Tag, X } from "lucide-react";
 import { apiRequest } from "../lib/api";
 
 const MAX_LENGTH = 80;
@@ -30,6 +30,7 @@ export default function HabitForm({ initialHabit = null, onHabitSaved, onClose }
     const [type, setType] = useState(initialHabit?.type || "daily");
     const [category, setCategory] = useState(initialHabit?.category || "General");
     const [color, setColor] = useState(initialHabit?.color || "#3b82f6");
+    const [isPrivate, setIsPrivate] = useState(Boolean(initialHabit?.isPrivate));
     const [createMore, setCreateMore] = useState(false);
     const [openPopover, setOpenPopover] = useState(null); // null | "category" | "color"
     const [isLoading, setIsLoading] = useState(false);
@@ -76,6 +77,7 @@ export default function HabitForm({ initialHabit = null, onHabitSaved, onClose }
                     (type === "daily" ? "Repeat every day" : "One-time task"),
                 category: category.trim() || "General",
                 color,
+                isPrivate,
                 ...(isEditing ? {} : { type }),
             };
 
@@ -289,6 +291,29 @@ export default function HabitForm({ initialHabit = null, onHabitSaved, onClose }
                         </div>
                     )}
                 </div>
+
+                {/* Per-Habit Privacy Chip */}
+                <button
+                    type="button"
+                    onClick={() => setIsPrivate((p) => !p)}
+                    title={
+                        isPrivate
+                            ? "Private habit — title always masked when sharing"
+                            : "Shareable habit — follows global Wrapped privacy setting"
+                    }
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium t-press cursor-pointer ${
+                        isPrivate
+                            ? "border-blue-400/35 bg-blue-500/15 text-blue-200"
+                            : "border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.08] text-slate-300"
+                    }`}
+                >
+                    {isPrivate ? (
+                        <Lock size={12} className="text-blue-300" />
+                    ) : (
+                        <Globe size={12} className="text-slate-400" />
+                    )}
+                    <span>{isPrivate ? "Private" : "Shareable"}</span>
+                </button>
 
                 <span className="ml-auto font-mono text-[10px] text-slate-500">
                     {MAX_LENGTH - title.length} chars left

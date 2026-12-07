@@ -17,11 +17,12 @@ import {
 import { toast } from "react-hot-toast";
 import CommitLogo, { CommitMark } from "./CommitLogo";
 import HowItWorksModal from "./HowItWorksModal";
+import { getActiveUnseenDrop } from "../utils/wrappedSchedule";
 
 const NAV_ITEMS = [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, kbd: "D" },
     { to: "/focus", label: "Focus Timer", icon: Timer, kbd: "F" },
-    { to: "/wrapped", label: "Monthly Wrapped", icon: BarChart3, kbd: "W" },
+    { to: "/wrapped", label: "Wrapped", icon: BarChart3, kbd: "W" },
     { to: "/profile", label: "Profile & CLI", icon: User, kbd: "P" },
 ];
 
@@ -101,6 +102,7 @@ export default function AppShell({ user, onLogout, children }) {
     const [mobileOpen, setMobileOpen] = useState(false);
     const [guideOpen, setGuideOpen] = useState(false);
     const [copiedLink, setCopiedLink] = useState(false);
+    const [hasUnseenDrop, setHasUnseenDrop] = useState(() => Boolean(getActiveUnseenDrop()));
     const [collapsed, setCollapsed] = useState(() => {
         try {
             return localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
@@ -171,8 +173,13 @@ export default function AppShell({ user, onLogout, children }) {
     }, [collapsed]);
 
     useEffect(() => {
+        const onSeenUpdate = () => {
+            setHasUnseenDrop(Boolean(getActiveUnseenDrop()));
+        };
+        window.addEventListener("wrapped-seen-updated", onSeenUpdate);
         return () => {
             mainAnimRef.current?.cancel();
+            window.removeEventListener("wrapped-seen-updated", onSeenUpdate);
         };
     }, []);
 
@@ -218,6 +225,10 @@ export default function AppShell({ user, onLogout, children }) {
 
     const handleCopyPublicUrl = async () => {
         if (!user?.username) return;
+        if (user?.privacy?.isPublicProfile === false) {
+            toast.error("Public profile is turned off in Profile → Privacy");
+            return;
+        }
         try {
             await navigator.clipboard.writeText(
                 `${window.location.origin}/u/${user.username}`
@@ -340,7 +351,7 @@ export default function AppShell({ user, onLogout, children }) {
                                         }`}
                                     >
                                         <span className="flex h-full w-full items-center overflow-hidden rounded-[inherit]">
-                                            <span className="inline-flex h-full w-[38px] shrink-0 items-center justify-center">
+                                            <span className="relative inline-flex h-full w-[38px] shrink-0 items-center justify-center">
                                                 <Icon
                                                     size={16}
                                                     className={
@@ -349,9 +360,22 @@ export default function AppShell({ user, onLogout, children }) {
                                                             : "text-slate-400 transition-colors group-hover:text-slate-200"
                                                     }
                                                 />
+                                                {item.to === "/wrapped" && hasUnseenDrop && (
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="t-wrapped-pulse-dot absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-blue-400"
+                                                    />
+                                                )}
                                             </span>
                                             <span className="sidebar-label flex min-w-0 flex-1 items-center justify-between whitespace-nowrap pr-3">
-                                                <span>{item.label}</span>
+                                                <span className="flex items-center gap-2">
+                                                    <span>{item.label}</span>
+                                                    {item.to === "/wrapped" && hasUnseenDrop && (
+                                                        <span className="font-mono text-[9px] uppercase tracking-wider text-blue-300">
+                                                            Live
+                                                        </span>
+                                                    )}
+                                                </span>
                                                 <kbd className="font-mono text-[10px] text-slate-500">
                                                     {item.kbd}
                                                 </kbd>

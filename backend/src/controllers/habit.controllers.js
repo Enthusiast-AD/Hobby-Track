@@ -21,8 +21,25 @@ function getPreviousDateString(dateStr) {
     return dt.toISOString().slice(0, 10);
 }
 
+function isChainBridgedByFreeze(lastDateStr, todayStr, frozenSet) {
+    if (!lastDateStr || !frozenSet || frozenSet.size === 0) return false;
+    const ONE_DAY_MS = 86400000;
+    const [ly, lm, ld] = lastDateStr.split("-").map(Number);
+    const [ty, tm, td] = todayStr.split("-").map(Number);
+    const lastMs = Date.UTC(ly, lm - 1, ld);
+    const todayMs = Date.UTC(ty, tm - 1, td);
+    const gapDays = Math.round((todayMs - lastMs) / ONE_DAY_MS);
+    if (gapDays < 2 || gapDays > 5) return false;
+
+    for (let offset = 1; offset < gapDays; offset++) {
+        const probe = new Date(lastMs + offset * ONE_DAY_MS).toISOString().slice(0, 10);
+        if (!frozenSet.has(probe)) return false;
+    }
+    return true;
+}
+
 const createHabit = asyncHandler(async (req, res) => {
-    const { title, description, type, category, color } = req.body;
+    const { title, description, type, category, color, isPrivate } = req.body;
     const userId = req.user._id;
 
     if (typeof title !== "string" || !title.trim()) {
@@ -53,6 +70,7 @@ const createHabit = asyncHandler(async (req, res) => {
         type: habitType,
         category: cleanCategory,
         color: cleanColor,
+        isPrivate: Boolean(isPrivate),
     });
 
     return res
@@ -86,6 +104,8 @@ const getHabits = asyncHandler(async (req, res) => {
         logStats.map((entry) => [entry._id.toString(), entry])
     );
 
+    const frozenSet = new Set(req.user?.streakFreeze?.frozenDates || []);
+
     const habitsWithStatus = habits.map((habit) => {
         const lastDateStr = habit.lastCompletedDate
             ? new Date(habit.lastCompletedDate).toISOString().slice(0, 10)
@@ -96,7 +116,11 @@ const getHabits = asyncHandler(async (req, res) => {
 
         if (habit.type === "daily") {
             isCompleted = lastDateStr === todayStr;
-            if (lastDateStr === todayStr || lastDateStr === yesterdayStr) {
+            if (
+                lastDateStr === todayStr ||
+                lastDateStr === yesterdayStr ||
+                isChainBridgedByFreeze(lastDateStr, todayStr, frozenSet)
+            ) {
                 displayStreak = habit.currentStreak || 0;
             }
         } else {
@@ -136,7 +160,7 @@ const updateHabit = asyncHandler(async (req, res) => {
         throw new ApiError(404, "Habit not found");
     }
 
-    const { title, description, category, color } = req.body;
+    const { title, description, category, color, isPrivate } = req.body;
 
     if (title !== undefined) {
         if (typeof title !== "string" || !title.trim() || title.trim().length > 80) {
@@ -164,6 +188,13 @@ const updateHabit = asyncHandler(async (req, res) => {
             throw new ApiError(400, "Color must be a valid hex value");
         }
         habit.color = color.trim();
+    }
+
+    if (isPrivate !== undefined) {
+        if (typeof isPrivate !== "boolean") {
+            throw new ApiError(400, "isPrivate must be a boolean");
+        }
+        habit.isPrivate = isPrivate;
     }
 
     await habit.save();

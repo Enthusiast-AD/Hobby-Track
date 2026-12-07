@@ -5,7 +5,7 @@ const SHORTCUTS = [
     { keys: ["⌘", "K"], label: "Command menu" },
     { keys: ["D"], label: "Dashboard" },
     { keys: ["F"], label: "Focus timer" },
-    { keys: ["W"], label: "Monthly Wrapped" },
+    { keys: ["W"], label: "Wrapped" },
     { keys: ["P"], label: "Profile & CLI" },
     { keys: ["N"], label: "New habit" },
     { keys: ["?"], label: "Toggle help" },

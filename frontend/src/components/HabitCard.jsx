@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Archive, Check, Circle, Clock, Pencil, Play, RotateCcw, Trash2 } from "lucide-react";
+import { Archive, Check, Circle, Clock, Lock, Pencil, Play, RotateCcw, Trash2 } from "lucide-react";
 import { TextMorph } from "torph/react";
 import Skeleton from "./Skeleton";
 
@@ -74,6 +74,14 @@ export default function HabitCard({
                         <span className="text-slate-500">
                             {isDaily ? "Daily" : "Task"}
                         </span>
+                        {habit.isPrivate && (
+                            <span
+                                title="Private habit — always masked when sharing"
+                                className="inline-flex items-center text-blue-300/80"
+                            >
+                                <Lock size={11} />
+                            </span>
+                        )}
                     </div>
 
                     {/* Hover quick actions */}
